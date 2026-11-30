@@ -1,0 +1,10 @@
+jobs:
+  ## Logging requires Opensearch as a storage backend, so only a clean install
+  ## of the current service branch is checked for now.
+  - name: Clean [${service_branch}]
+    sequence: install
+    restricted: false
+    install:
+      version: ${service_branch}
+      template: templates/logging-operator/logging_clean_graylog_fluentbit.yaml
+      artifact_name: Clean_CURRENT
