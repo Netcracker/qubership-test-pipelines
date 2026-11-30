@@ -1,0 +1,322 @@
+name: Reusable Logging Tests
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository_name:
+        description: Repository with Logging operator
+        required: false
+        type: string
+        default: Netcracker/qubership-logging-operator
+      service_branch:
+        required: false
+        type: string
+        default: main
+      pipeline_branch:
+        description: "Deprecated: ignored, pipeline files are taken from the commit of this workflow"
+        type: string
+        required: false
+      runner_type:
+        description: Runner type (self-hosted or ubuntu-latest)
+        type: string
+        required: false
+        default: ubuntu-latest
+      scope:
+        description: Logging Test Scope (pr or nightly)
+        type: string
+        required: false
+        default: pr
+      skip_tests:
+        description: Skip all tests (for doc-only changes)
+        type: boolean
+        required: false
+        default: false
+      verify_timeout_minutes:
+        description: Maximum time (in minutes) to wait for each service verification
+        type: number
+        required: false
+        default: 15
+      opensearch_version:
+        description: Opensearch version (branch or tag) used as the Logging backend
+        type: string
+        required: false
+        default: main
+      monitoring_crds_branch:
+        description: Branch or tag of qubership-monitoring-operator with CRDs required by Logging
+        type: string
+        required: false
+        default: tags/0.81.0
+  workflow_call:
+    inputs:
+      repository_name:
+        description: Repository with Logging operator
+        required: false
+        type: string
+        default: Netcracker/qubership-logging-operator
+      service_branch:
+        required: false
+        type: string
+        default: main
+      pipeline_branch:
+        description: "Deprecated: ignored, pipeline files are taken from the commit of this workflow"
+        type: string
+        required: false
+      runner_type:
+        description: Runner type (self-hosted or ubuntu-latest)
+        type: string
+        required: false
+        default: ubuntu-latest
+      scope:
+        description: Logging Test Scope (pr or nightly)
+        type: string
+        required: false
+        default: pr
+      skip_tests:
+        description: Skip all tests (for doc-only changes)
+        type: boolean
+        required: false
+        default: false
+      verify_timeout_minutes:
+        description: Maximum time (in minutes) to wait for each service verification
+        type: number
+        required: false
+        default: 15
+      opensearch_version:
+        description: Opensearch version (branch or tag) used as the Logging backend
+        type: string
+        required: false
+        default: main
+      monitoring_crds_branch:
+        description: Branch or tag of qubership-monitoring-operator with CRDs required by Logging
+        type: string
+        required: false
+        default: tags/0.81.0
+
+jobs:
+  prepare:
+    if: ${{ !inputs.skip_tests }}
+    runs-on: ${{ inputs.runner_type }}
+    outputs:
+      matrix: ${{ steps.process-versions.outputs.matrix }}
+      service_ready_max_retries: ${{ steps.calc-timeout.outputs.service_ready_max_retries }}
+      service_ready_retry_interval: ${{ steps.calc-timeout.outputs.service_ready_retry_interval }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.service_branch }}
+          repository: ${{ inputs.repository_name }}
+          path: ${{ inputs.repository_name }}
+          persist-credentials: false
+
+      - name: Checkout pipeline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ job.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          path: qubership-test-pipelines
+          persist-credentials: false
+
+      - name: Calculate verify timeout parameters
+        id: calc-timeout
+        run: |
+          RETRY_INTERVAL=10
+          MAX_RETRIES=$(( ${{ inputs.verify_timeout_minutes }} * 60 / RETRY_INTERVAL ))
+          echo "service_ready_max_retries=$MAX_RETRIES" >> $GITHUB_OUTPUT
+          echo "service_ready_retry_interval=${RETRY_INTERVAL}s" >> $GITHUB_OUTPUT
+
+      - name: Get latest tag
+        id: get-latest-tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_NAME: ${{ inputs.repository_name }}
+        run: |
+          LATEST_TAG=$(gh api repos/${REPO_NAME}/releases/latest --jq '.tag_name')
+          echo "latest_tag=$LATEST_TAG" >> $GITHUB_OUTPUT
+          echo "Latest tag: $LATEST_TAG"
+
+      - name: Process latest tag and matrix generation
+        id: process-versions
+        env:
+          SCOPE: ${{ inputs.scope }}
+          LATEST_TAG: ${{ steps.get-latest-tag.outputs.latest_tag }}
+          SERVICE_BRANCH: ${{ inputs.service_branch }}
+        working-directory: ${{ github.workspace }}/qubership-test-pipelines
+        run: |
+          chmod +x ./scripts/matrix.sh
+          if [[ "$SCOPE" == "nightly" ]]; then
+            CONFIG_FILE="./workflow-config/logging_nightly.yaml"
+          elif [[ "$SCOPE" == "pr" ]]; then
+            CONFIG_FILE="./workflow-config/logging.yaml"
+          else
+            echo "::error::Invalid scope parameter '$SCOPE'. Must be 'pr' or 'nightly'."
+            exit 1
+          fi
+          ./scripts/matrix.sh "$LATEST_TAG" "$CONFIG_FILE" "$SERVICE_BRANCH"
+
+  Logging-Test-Cases:
+    if: ${{ !inputs.skip_tests }}
+    needs: prepare
+    runs-on: ${{ inputs.runner_type }}
+    strategy:
+      fail-fast: false
+      matrix:
+        test: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    name: ${{ matrix.test.name }}
+    env:
+      NAMESPACE: logging
+      OPENSEARCH_NAMESPACE: opensearch
+      SERVICE_READY_MAX_RETRIES: ${{ needs.prepare.outputs.service_ready_max_retries }}
+      SERVICE_READY_RETRY_INTERVAL: ${{ needs.prepare.outputs.service_ready_retry_interval }}
+      PATH_TO_CHART: charts/qubership-logging-operator
+      OPENSEARCH_PATH_TO_CHART: operator/charts/helm/opensearch-service
+    steps:
+      # == 01 Start ======= Common pre-steps for all tests =======
+      - name: Print job parameters
+        env:
+          MATRIX_JSON: ${{ toJson(matrix.test) }}
+        run: |
+          echo "======== Job parameters ======="
+          echo "$MATRIX_JSON"
+
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: true
+
+      - name: Checkout pipeline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ job.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
+          path: qubership-test-pipelines
+          persist-credentials: false
+
+      - name: Create cluster
+        uses: $/actions/shared/create_cluster
+        with:
+          kind-layout: single-node
+      # == 01 End ======= Common pre-steps for all tests =======
+
+      # == Start ======= Logging prerequisites =======
+      - name: Setup TLS
+        uses: $/actions/shared/setup_tls
+
+      - name: Install Opensearch [${{ inputs.opensearch_version }}]
+        uses: $/actions/shared/helm_deploy
+        id: opensearch_install
+        with:
+          path_to_template: templates/opensearch-service/opensearch_clean_basic_for_logging.yaml
+          service_branch: ${{ inputs.opensearch_version }}
+          restricted: false
+          service_name: opensearch
+          repository_name: Netcracker/qubership-opensearch
+          path_to_chart: ${{ env.OPENSEARCH_PATH_TO_CHART }}
+          namespace: ${{ env.OPENSEARCH_NAMESPACE }}
+
+      - name: Get Installed Opensearch CRD name
+        uses: $/actions/shared/get_crds
+        id: install_opensearch_get_crds
+        with:
+          crd_location: Netcracker/qubership-opensearch/${{ env.OPENSEARCH_PATH_TO_CHART }}/crds
+
+      - name: Verify Opensearch installation [${{ inputs.opensearch_version }}]
+        uses: $/actions/shared/verify_installation
+        with:
+          namespace: ${{ env.OPENSEARCH_NAMESPACE }}
+          service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
+          service_ready_retry_interval: ${{ env.SERVICE_READY_RETRY_INTERVAL }}
+          crd_list: ${{ steps.install_opensearch_get_crds.outputs.crd_names }}
+          check_tests: false
+
+      - name: Collect Diagnostics Opensearch installation
+        if: ${{ !cancelled() && steps.opensearch_install.conclusion != 'skipped' }}
+        uses: $/actions/shared/collect_diag_info
+        with:
+          namespace: ${{ env.OPENSEARCH_NAMESPACE }}
+          artifact_name: Opensearch_Install_${{ matrix.test.install.artifact_name }}
+          crd_list: ${{ steps.install_opensearch_get_crds.outputs.crd_names }}
+          service_branch: ${{ inputs.opensearch_version }}
+
+      - name: Create audit directory required for fluentbit
+        shell: bash
+        run: |
+          set -euo pipefail
+          for node in $(docker ps --format '{{.Names}}' | grep '^kind-' | grep -v 'external-load-balancer'); do
+            echo "Creating the folder on the $node node"
+            docker exec "$node" bash -c "mkdir -p /var/log/audit && chown 1000:1000 /var/log/audit && echo 'Created /var/log/audit with the permissions:' && ls -ld /var/log/audit"
+          done
+
+      - name: Install CRDs required for Logging
+        shell: bash
+        env:
+          MONITORING_CRDS_BRANCH: ${{ inputs.monitoring_crds_branch }}
+        run: |
+          set -euo pipefail
+          CRDS_BASE="https://raw.githubusercontent.com/Netcracker/qubership-monitoring-operator/refs/${MONITORING_CRDS_BRANCH}/charts/qubership-monitoring-operator/charts"
+          kubectl apply -f "${CRDS_BASE}/grafana-operator/crds/integreatly.org_grafanadashboards.yaml"
+          kubectl apply -f "${CRDS_BASE}/victoriametrics-operator/crds/monitoring.coreos.com_prometheusrules.yaml"
+          kubectl apply -f "${CRDS_BASE}/victoriametrics-operator/crds/monitoring.coreos.com_servicemonitors.yaml"
+          kubectl apply -f "${CRDS_BASE}/victoriametrics-operator/crds/monitoring.coreos.com_podmonitors.yaml"
+      # == End ======= Logging prerequisites =======
+
+      # == Start ======= Installation steps =======
+      - name: Print clean install deployment parameters
+        run: cat qubership-test-pipelines/${{ matrix.test.install.template }}
+
+      - name: Install Logging [${{ matrix.test.install.version }}]
+        uses: $/actions/shared/helm_deploy
+        id: logging_install
+        with:
+          path_to_template: ${{ matrix.test.install.template }}
+          service_branch: ${{ matrix.test.install.version }}
+          restricted: ${{ matrix.test.restricted }}
+          service_name: logging-operator
+          repository_name: ${{ inputs.repository_name }}
+          path_to_chart: ${{ env.PATH_TO_CHART }}
+          namespace: ${{ env.NAMESPACE }}
+
+      - name: Get Installed Logging CRD name
+        uses: $/actions/shared/get_crds
+        id: install_logging_get_crds
+        with:
+          crd_location: ${{ inputs.repository_name }}/${{ env.PATH_TO_CHART }}/crds
+
+      - name: Verify Logging installation [${{ matrix.test.install.version }}]
+        uses: $/actions/shared/verify_installation
+        with:
+          namespace: ${{ env.NAMESPACE }}
+          service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
+          service_ready_retry_interval: ${{ env.SERVICE_READY_RETRY_INTERVAL }}
+          test_completion_max_retries: 60
+          test_completion_retry_interval: 10s
+          crd_list: ${{ steps.install_logging_get_crds.outputs.crd_names }}
+
+      - name: Collect Diagnostics Logging installation [${{ matrix.test.install.version }}]
+        if: ${{ !cancelled() && steps.logging_install.conclusion != 'skipped' }}
+        uses: $/actions/shared/collect_diag_info
+        with:
+          namespace: ${{ env.NAMESPACE }}
+          artifact_name: Logging_Install_${{ matrix.test.install.artifact_name }}
+          crd_list: ${{ steps.install_logging_get_crds.outputs.crd_names }}
+          service_branch: ${{ matrix.test.install.version }}
+      # == End ======= Installation steps =======
+
+  final-status-check:
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    needs: [Logging-Test-Cases]
+    steps:
+      - name: Check job status
+        uses: $/actions/shared/check_job_status
+        with:
+          job_result: ${{ needs.Logging-Test-Cases.result }}
