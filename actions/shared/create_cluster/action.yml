@@ -26,19 +26,18 @@ runs:
         lsblk
         echo '================================================================================'
         sysctl vm.max_map_count
-    - name: Get info
-      shell: bash
-      # language=bash
-      run: top -b -n 1
-    - name: Install kind
+        echo '================================================================================'
+        top -b -n 1
+    - name: Download kind
       shell: bash
       # language=bash
       run: |
-        # ▶️ Install kind
-        echo Download kind
-        [ $(uname -m) = x86_64 ] && curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.25.0/kind-linux-amd64
+        curl -fL --retry 3 --retry-all-errors --retry-delay 5 \
+          -o ./kind \
+          https://kind.sigs.k8s.io/dl/v0.25.0/kind-linux-amd64
         chmod +x ./kind
-        # sudo mv ./kind /usr/local/bin/kind
+        file ./kind
+        ./kind version
     - name: Delete kind
       shell: bash
       # language=bash
