@@ -50,4 +50,4 @@ Added workflow for the following services:
 ## Nightly status check
 
 - [Nightly Status Check](docs/Reference/nightly-status-check.md) - monitors the status of nightly
-  test workflows of the platform services (runs daily at 09:00 MSK, manual trigger supported).
+  test workflows of the platform services (runs daily at 06:00 UTC, manual trigger supported).
