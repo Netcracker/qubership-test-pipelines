@@ -219,8 +219,8 @@ jobs:
       KFK_TIMEOUT: ${{ needs.prepare.outputs.service_ready_retry_interval }}
       KFK_PATH_TO_CHART: operator/charts/helm/kafka
       KFK_SRVC_NAMESPACE: kafka
-      KFK_SRVC_MAX_ATTEMPTS: 100
-      KFK_SRVC_TIMEOUT: 10s
+      KFK_SRVC_MAX_ATTEMPTS: ${{ needs.prepare.outputs.service_ready_srvc_max_retries }}
+      KFK_SRVC_TIMEOUT: ${{ needs.prepare.outputs.service_ready_retry_interval }}
       KFK_SRVC_MAX_ATTEMPTS_FOR_PROVISIONER: 120
       KFK_SRVC_TIMEOUT_FOR_PROVISIONER: 10s
       KFK_SRVC_PATH_TO_CHART: operator/charts/helm/kafka-service
