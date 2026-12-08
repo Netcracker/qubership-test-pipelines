@@ -408,11 +408,11 @@ jobs:
           crd_list: ${{ steps.install_kafka_get_crds.outputs.crd_names }}
       # == End kafka installation tests =======
 
-      - name: Get Kafka secrets
+      - name: List Kafka secrets
         if: matrix.test.tls == true
         run: |
           kubectl get secrets -n kafka
-          kubectl get secret kafka-tls-secret -n kafka -o yaml
+          kubectl get secret kafka-tls-secret -n kafka -o jsonpath='{.metadata.name}{"\n"}'
 
       # == Start kafka service installation tests =======
       - name: Clean Install Kafka Service [${{ matrix.test.install.version }}]
