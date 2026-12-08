@@ -125,22 +125,12 @@ jobs:
     if: ${{ !inputs.skip_tests }}
     runs-on: ${{ inputs.runner_type }}
     outputs:
-      versions: ${{ steps.process-versions.outputs.versions }}
-      previous_version: ${{ steps.process-versions.outputs.previous_version }}
       matrix: ${{ steps.process-versions.outputs.matrix }}
       service_ready_max_retries: ${{ steps.calc-timeout.outputs.service_ready_max_retries }}
       service_ready_retry_interval: ${{ steps.calc-timeout.outputs.service_ready_retry_interval }}
       service_ready_srvc_max_retries: ${{ steps.calc-timeout.outputs.service_ready_srvc_max_retries }}
       service_images: ${{ steps.parse-matrix.outputs.service_images }}
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.service_branch }}
-          repository: ${{ inputs.repository_name }}
-          path: qubership-kafka
-          persist-credentials: false
-
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
