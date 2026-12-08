@@ -248,9 +248,9 @@ jobs:
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${file}" --path='integrationTests/atpReport/enabled' --value='true'
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='integrationTests/atpReport/atpStorage/username' --value="$ACCESS_KEY"
+            --file="${file}" --path='integrationTests/atpReport/atpStorage/username' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='integrationTests/atpReport/atpStorage/password' --value="$SECRET_KEY"
+            --file="${file}" --path='integrationTests/atpReport/atpStorage/password' --value-env SECRET_KEY
       # == End ======= Specific steps for Allure report =======
 
       - name: Install Ingress Controller (Kind)

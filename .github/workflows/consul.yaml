@@ -231,11 +231,11 @@ jobs:
           # ▶️ Add s3 secrets to template
           file="qubership-test-pipelines/${TEMPLATE}"
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backupDaemon/s3/keyId' --value="$ACCESS_KEY"
+            --file="${file}" --path='backupDaemon/s3/keyId' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backupDaemon/s3/keySecret' --value="$SECRET_KEY"
+            --file="${file}" --path='backupDaemon/s3/keySecret' --value-env SECRET_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backupDaemon/s3/bucket' --value="$BUCKET_NAME"
+            --file="${file}" --path='backupDaemon/s3/bucket' --value-env BUCKET_NAME
       # == End ======= Specific steps for S3 =======
 
       # == Start ======= Specific steps for Allure report =======
@@ -254,9 +254,9 @@ jobs:
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${file}" --path='integrationTests/atpReport/enabled' --value='true'
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='integrationTests/atpReport/atpStorage/username' --value="$ACCESS_KEY"
+            --file="${file}" --path='integrationTests/atpReport/atpStorage/username' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='integrationTests/atpReport/atpStorage/password' --value="$SECRET_KEY"
+            --file="${file}" --path='integrationTests/atpReport/atpStorage/password' --value-env SECRET_KEY
       # == End ======= Specific steps for Allure report =======
 
       - name: Print clean install deployment parameters
@@ -306,11 +306,11 @@ jobs:
         run: |
           file="qubership-test-pipelines/${TEMPLATE}"
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backupDaemon/s3/keyId' --value="$ACCESS_KEY"
+            --file="${file}" --path='backupDaemon/s3/keyId' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backupDaemon/s3/keySecret' --value="$SECRET_KEY"
+            --file="${file}" --path='backupDaemon/s3/keySecret' --value-env SECRET_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backupDaemon/s3/bucket' --value="$BUCKET_NAME"
+            --file="${file}" --path='backupDaemon/s3/bucket' --value-env BUCKET_NAME
 
       - name: Print upgrade deployment parameters
         if: matrix.test.sequence == 'upgrade' && matrix.test.upgrade.s3 == true

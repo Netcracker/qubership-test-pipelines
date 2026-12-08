@@ -257,15 +257,15 @@ jobs:
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${core}" --path='tests/atpReport/enabled' --value='true'
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${core}" --path='tests/atpReport/atpStorage/username' --value="$ACCESS_KEY"
+            --file="${core}" --path='tests/atpReport/atpStorage/username' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${core}" --path='tests/atpReport/atpStorage/password' --value="$SECRET_KEY"
+            --file="${core}" --path='tests/atpReport/atpStorage/password' --value-env SECRET_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${services}" --path='tests/atpReport/enabled' --value='true'
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${services}" --path='tests/atpReport/atpStorage/username' --value="$ACCESS_KEY"
+            --file="${services}" --path='tests/atpReport/atpStorage/username' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${services}" --path='tests/atpReport/atpStorage/password' --value="$SECRET_KEY"
+            --file="${services}" --path='tests/atpReport/atpStorage/password' --value-env SECRET_KEY
       # == End ======= Specific steps for Allure report =======
 
       # == 02 Start ======= Core installation steps =======

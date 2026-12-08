@@ -236,9 +236,9 @@ jobs:
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${file}" --path='robotTests/atpReport/enabled' --value='true'
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='robotTests/atpReport/atpStorage/username' --value="$ACCESS_KEY"
+            --file="${file}" --path='robotTests/atpReport/atpStorage/username' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='robotTests/atpReport/atpStorage/password' --value="$SECRET_KEY"
+            --file="${file}" --path='robotTests/atpReport/atpStorage/password' --value-env SECRET_KEY
       # == End ======= Specific steps for Allure report =======
 
       - name: Print operator install deployment parameters
@@ -302,11 +302,11 @@ jobs:
         run: |
           file="qubership-test-pipelines/${TEMPLATE}"
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backup/s3/accessKeyId' --value="$ACCESS_KEY"
+            --file="${file}" --path='backup/s3/accessKeyId' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backup/s3/accessKeySecret' --value="$SECRET_KEY"
+            --file="${file}" --path='backup/s3/accessKeySecret' --value-env SECRET_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file="${file}" --path='backup/s3/bucketName' --value="$BUCKET_NAME"
+            --file="${file}" --path='backup/s3/bucketName' --value-env BUCKET_NAME
       # == End ======= Specific steps for S3 =======
 
       - name: Print services install deployment parameters
