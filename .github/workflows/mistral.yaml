@@ -29,6 +29,11 @@ on:
         type: boolean
         required: false
         default: false
+      scope:
+        description: Mistral Test Scope (pr or nightly)
+        type: string
+        required: false
+        default: pr
       verify_timeout_minutes:
         description: Maximum time (in minutes) to wait for each service verification
         type: number
@@ -59,6 +64,11 @@ on:
         type: boolean
         required: false
         default: false
+      scope:
+        description: Mistral Test Scope (pr or nightly)
+        type: string
+        required: false
+        default: pr
       verify_timeout_minutes:
         description: Maximum time (in minutes) to wait for each service verification
         type: number
@@ -112,12 +122,20 @@ jobs:
       - name: Process latest tag and matrix generation
         id: process-versions
         env:
+          SCOPE: ${{ inputs.scope }}
           LATEST_TAG: ${{ steps.get-latest-tag.outputs.latest_tag }}
           SERVICE_BRANCH: ${{ inputs.service_branch }}
         working-directory: ${{ github.workspace }}/qubership-test-pipelines
         run: |
           chmod +x ./scripts/matrix.sh
-          CONFIG_FILE="./workflow-config/mistral.yaml"
+          if [[ "$SCOPE" == "nightly" ]]; then
+            CONFIG_FILE="./workflow-config/mistral_nightly.yaml"
+          elif [[ "$SCOPE" == "pr" ]]; then
+            CONFIG_FILE="./workflow-config/mistral.yaml"
+          else
+            echo "::error::Invalid scope parameter '$SCOPE'. Must be 'pr' or 'nightly'"
+            exit 1
+          fi
           ./scripts/matrix.sh "$LATEST_TAG" "$CONFIG_FILE" "$SERVICE_BRANCH"
 
   Mistral-Test-Cases:

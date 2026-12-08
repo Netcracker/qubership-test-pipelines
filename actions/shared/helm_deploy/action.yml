@@ -14,8 +14,7 @@ inputs:
       - 'true': helm installation by user with restricted rights
       - 'false': helm installation by cluster admin user
     required: true
-    default: false
-    type: boolean
+    default: "false"
 
   path_to_template:
     description: |
@@ -68,6 +67,16 @@ inputs:
       Value for change version of service in chart(example - pgskipper-docker-patroni-18)
     required: false
     default: ""
+
+  disable_server_side_apply:
+    description: |
+      Use client-side apply (--server-side=false) instead of Helm server-side apply.
+      Needed when the CR managed by the chart is also updated by an operator, which makes
+      server-side apply fail with a field ownership conflict (e.g. MistralService .spec.mistral.lastUpdate).
+      Ignored when the installed Helm version does not support the --server-side flag.
+    required: false
+    type: boolean
+    default: false
 
 runs:
   using: composite
@@ -254,16 +263,22 @@ runs:
         PATH_TO_CHART: ${{ inputs.path_to_chart }}
         RESTRICTED: ${{ inputs.restricted }}
         NAMESPACE: ${{ inputs.namespace }}
+        DISABLE_SERVER_SIDE_APPLY: ${{ inputs.disable_server_side_apply }}
       # language=bash
       run: |
         # ▶️ Install/update service with Helm
         template_name=$(basename "${PATH_TO_TEMPLATE}")
         echo $template_name
         cd "${REPOSITORY_NAME}/${PATH_TO_CHART}"
+        extra_args=""
+        # Use client-side apply when requested (Helm >= 4 only, otherwise the flag is unknown)
+        if [[ "${DISABLE_SERVER_SIDE_APPLY}" == "true" ]] && helm "${DEPLOY_MODE}" --help 2>/dev/null | grep -q -- "--server-side"; then
+          extra_args="--server-side=false"
+        fi
         if [[ "${RESTRICTED}" == "false" ]]; then
-          helm "${DEPLOY_MODE}" "${SERVICE_NAME}" . -f "$template_name" -n "${NAMESPACE}" --timeout 10m
+          helm "${DEPLOY_MODE}" "${SERVICE_NAME}" . -f "$template_name" -n "${NAMESPACE}" --timeout 10m ${extra_args}
         else
-          helm "${DEPLOY_MODE}" "${SERVICE_NAME}" . -f "$template_name" -n "${NAMESPACE}" --timeout 10m --skip-crds
+          helm "${DEPLOY_MODE}" "${SERVICE_NAME}" . -f "$template_name" -n "${NAMESPACE}" --timeout 10m --skip-crds ${extra_args}
         fi
 
     - name: Get docker images

@@ -30,7 +30,7 @@ pod readiness validation, and Robot Framework test result collection.
 | `crd_list` | Space-separated list of Custom Resource names to check (e.g. `consul`). Pass empty to skip CR checks. | No | - |
 | `check_tests` | When `true`, waits for the test pod to complete and checks test results. Set to `false` to skip test checks entirely. | No | `true` |
 | `test_pod_prefix` | Substring of the test pod name to search for (e.g. `integration-robot-tests`). Finds the first pod with this value in its name. | No | `"tests"` |
-| `wait_for_test_pod` | When `true`, the action keeps polling for the test pod instead of skipping the test phase if no pod matching `test_pod_prefix` exists yet (treated as in-progress and retried). Needed for services whose test pod is created asynchronously (e.g. Mistral recreates the `mistral-tests` deployment during redeploy). When `false` (default), a missing test pod is reported as a warning and the phase is skipped. | No | `false` |
+| `wait_for_test_pod` | When `true`, the action keeps polling for the test pod instead of skipping the test phase if no pod matching `test_pod_prefix` exists yet (treated as in-progress and retried). Needed for services whose test pod is created asynchronously (e.g. Mistral recreates the `mistral-tests` deployment during redeploy). When `false` (default), a missing test pod is reported as a warning and the phase is skipped. **Temporary — to be removed later:** see the Notes section. | No | `false` |
 | `monitoring_pipeline` | When `true`, runs additional VictoriaMetrics CR status checks using `check-vm-cr-statuses.sh`. Requires `repository_name` and the expected-vm-cr-statuses.json file to be present. | No | `false` |
 | `repository_name` | Full `org/repo` checkout path of the service repository. Required when `monitoring_pipeline` is `true` — used to locate `.github/expected-vm-cr-statuses.json`. | No | `""` |
 | `fail_on_cr_failed` | When `true` (default), a CR reporting a `failed` condition fails the check immediately. When `false`, a `failed` condition is treated like `in-progress` and the action keeps polling until the CR becomes successful or `service_ready_max_retries` is exhausted. | No | `true` |
@@ -217,6 +217,12 @@ jobs:
   created asynchronously (e.g. Mistral's `mistral-tests` deployment), set
   `wait_for_test_pod: true` — the phase then keeps polling and fails if the pod never
   appears within `test_completion_max_retries`.
+- **`wait_for_test_pod` is a temporary workaround and must be removed later.** It exists only
+  because the Mistral operator creates/recreates the `mistral-tests` deployment
+  asynchronously. Once the test pod is reliably present before verification (or the waiting
+  is handled generically inside the action), remove the input from `action.yml`, the third
+  argument of `scripts/check_tests.sh`, the `WAIT_FOR_TEST_POD` env variable, and the
+  `wait_for_test_pod: true` usage in the Mistral workflow.
 - `service_ready_max_retries` and `test_completion_max_retries` have no defaults in
   `action.yml` — callers must always provide explicit values.
 - Pin to a full 40-character commit SHA with the release tag as a trailing comment, e.g.

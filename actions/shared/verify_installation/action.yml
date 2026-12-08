@@ -56,6 +56,10 @@ inputs:
       the 'mistral-tests' deployment during redeploy.
       When false (default), a missing test pod is reported as a warning and the phase is
       skipped, preserving the behaviour for all other services.
+
+      TODO: temporary workaround. Remove this input (together with its usage in the Mistral
+      workflow and the third argument of scripts/check_tests.sh) once the test pod is
+      reliably present before verification or the waiting is handled generically.
     required: false
     type: boolean
     default: false
