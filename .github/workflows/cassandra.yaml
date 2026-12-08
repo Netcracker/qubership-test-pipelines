@@ -268,20 +268,18 @@ jobs:
 
       - name: Add s3 bucket for Allure report
         if: matrix.test.allure == true && inputs.allure == true
-        # zizmor: ignore[template-injection]
-        run: >-
-          python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.template_services }}'
-          --path='robotTests/atpReport/enabled'
-          --value='true'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.template_services }}'
-          --path='robotTests/atpReport/atpStorage/username'
-          --value='${{ secrets.AWS_S3_ACCESS_KEY_ID }}'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.template_services }}'
-          --path='robotTests/atpReport/atpStorage/password'
-          --value='${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}'
+        env:
+          ACCESS_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
+          TEMPLATE: ${{ matrix.test.install.template_services }}
+        run: |
+          file="qubership-test-pipelines/${TEMPLATE}"
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='robotTests/atpReport/enabled' --value='true'
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='robotTests/atpReport/atpStorage/username' --value="$ACCESS_KEY"
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='robotTests/atpReport/atpStorage/password' --value="$SECRET_KEY"
       # == End ======= Specific steps for Allure report =======
 
       - name: Resolve Cassandra chart suffix
@@ -417,20 +415,19 @@ jobs:
 
       - name: Add S3 secrets to Cassandra services template
         if: matrix.test.install.s3 == true
-        # zizmor: ignore[template-injection]
+        env:
+          ACCESS_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
+          BUCKET_NAME: ${{ steps.create_bucket.outputs.bucket_name }}
+          TEMPLATE: ${{ matrix.test.install.template_services }}
         run: |
+          file="qubership-test-pipelines/${TEMPLATE}"
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file='qubership-test-pipelines/${{ matrix.test.install.template_services }}' \
-            --path='backupDaemon/s3/accessKeyId' \
-            --value='${{ secrets.AWS_S3_ACCESS_KEY_ID }}' \
-          && python qubership-test-pipelines/scripts/update_yaml.py \
-            --file='qubership-test-pipelines/${{ matrix.test.install.template_services }}' \
-            --path='backupDaemon/s3/accessKeySecret' \
-            --value='${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}' \
-          && python qubership-test-pipelines/scripts/update_yaml.py \
-            --file='qubership-test-pipelines/${{ matrix.test.install.template_services }}' \
-            --path='backupDaemon/s3/bucketName' \
-            --value="${{ steps.create_bucket.outputs.bucket_name }}"
+            --file="${file}" --path='backupDaemon/s3/accessKeyId' --value="$ACCESS_KEY"
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='backupDaemon/s3/accessKeySecret' --value="$SECRET_KEY"
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='backupDaemon/s3/bucketName' --value="$BUCKET_NAME"
       # == End ======= Specific steps for S3 =======
 
       - name: Print services install deployment parameters
