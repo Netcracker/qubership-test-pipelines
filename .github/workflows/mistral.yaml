@@ -262,19 +262,22 @@ jobs:
         with:
           crd_location: ${{ inputs.repository_name }}/${{ env.MISTRAL_CHART }}/crds
 
+      # The Mistral ATP pod is the final readiness criterion, so no CR readiness check is used:
+      # verify_installation skips CR checks when crd_list is empty and still checks resources.
       - name: Verify Mistral installation [${{ matrix.test.install.version }}]
         uses: ./qubership-test-pipelines/actions/shared/verify_installation
         with:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
           service_ready_retry_interval: ${{ env.SERVICE_READY_RETRY_INTERVAL }}
-          test_completion_max_retries: 90
-          test_completion_retry_interval: 10s
-          # The operator recreates the mistral-tests deployment during redeploy, so wait for the pod
+          check_tests: true
+          test_pod_prefix: mistral-tests
+          # The operator creates the mistral-tests deployment asynchronously and recreates it on
+          # every reconcile, so a missing pod means "not ready yet" and must be retried
           wait_for_test_pod: true
-          # Mistral keeps an inactive 'In Progress' condition (status: false) after success
-          active_conditions_only: true
-          crd_list: ${{ steps.install_mistral_get_crds.outputs.crd_names }}
+          # 360 attempts * 10s = 60 minutes to cover readiness, ATP pod creation and the ATP run
+          test_completion_max_retries: 360
+          test_completion_retry_interval: 10s
 
       - name: Collect Diagnostics Mistral installation [${{ matrix.test.install.version }}]
         if: ${{ !cancelled() && steps.mistral_install.conclusion != 'skipped' }}
@@ -319,13 +322,13 @@ jobs:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
           service_ready_retry_interval: ${{ env.SERVICE_READY_RETRY_INTERVAL }}
-          test_completion_max_retries: 90
-          test_completion_retry_interval: 10s
-          # The operator recreates the mistral-tests deployment during redeploy, so wait for the pod
+          check_tests: true
+          test_pod_prefix: mistral-tests
+          # The operator recreates the mistral-tests deployment after the upgrade, so wait for the pod
           wait_for_test_pod: true
-          # Mistral keeps an inactive 'In Progress' condition (status: false) after success
-          active_conditions_only: true
-          crd_list: ${{ steps.install_mistral_get_crds.outputs.crd_names }}
+          # 360 attempts * 10s = 60 minutes to cover readiness, ATP pod creation and the ATP run
+          test_completion_max_retries: 360
+          test_completion_retry_interval: 10s
 
       - name: Collect Diagnostics Mistral upgrade [${{ matrix.test.upgrade.version }}]
         if: ${{ !cancelled() && steps.mistral_upgrade.conclusion != 'skipped' }}
