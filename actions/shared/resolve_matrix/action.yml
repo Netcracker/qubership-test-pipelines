@@ -1,0 +1,147 @@
+name: Resolve Test Matrix
+description: Check out the pipeline, calculate verification timeouts and generate the test matrix
+
+inputs:
+  component:
+    description: Workflow config prefix (e.g. "cassandra")
+    required: true
+  repository-name:
+    description: Service repository used to resolve the latest release tag
+    required: true
+  service-branch:
+    description: Service branch passed to the matrix script
+    required: true
+  pipeline-repository:
+    description: Repository that contains the test pipeline
+    required: true
+  pipeline-ref:
+    description: Commit of the pipeline workflow
+    required: true
+  scope:
+    description: Test scope (pr, nightly, hardening)
+    required: false
+    default: pr
+  allowed-scopes:
+    description: Comma-separated list of scopes accepted by this workflow
+    required: false
+    default: pr,nightly
+  verify-timeout-minutes:
+    description: Minutes to wait for core component verification
+    required: false
+    default: "15"
+  verify-timeout-serv-minutes:
+    description: Minutes to wait for service component verification (optional)
+    required: false
+    default: ""
+  retry-interval-seconds:
+    description: Seconds between verification attempts
+    required: false
+    default: "10"
+  service-versions-json:
+    description: Optional JSON array of service image versions
+    required: false
+    default: ""
+
+outputs:
+  matrix:
+    description: Test matrix as a JSON array
+    value: ${{ steps.matrix.outputs.matrix }}
+  service-ready-max-retries:
+    description: Maximum verification retries for the core component
+    value: ${{ steps.timeouts.outputs.service_ready_max_retries }}
+  service-ready-retry-interval:
+    description: Delay between verification attempts
+    value: ${{ steps.timeouts.outputs.service_ready_retry_interval }}
+  service-ready-srvc-max-retries:
+    description: Maximum verification retries for the service component
+    value: ${{ steps.timeouts.outputs.service_ready_srvc_max_retries }}
+  service-images:
+    description: Service image versions as a JSON array
+    value: ${{ steps.images.outputs.service_images }}
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout pipeline
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ inputs.pipeline-ref }}
+        repository: ${{ inputs.pipeline-repository }}
+        path: qubership-test-pipelines
+        persist-credentials: false
+
+    - name: Calculate verify timeout parameters
+      id: timeouts
+      shell: bash
+      env:
+        VERIFY_TIMEOUT_MINUTES: ${{ inputs.verify-timeout-minutes }}
+        VERIFY_TIMEOUT_SERV_MINUTES: ${{ inputs.verify-timeout-serv-minutes }}
+        RETRY_INTERVAL: ${{ inputs.retry-interval-seconds }}
+      run: |
+        for value in "${VERIFY_TIMEOUT_MINUTES}" "${RETRY_INTERVAL}"; do
+          if ! [[ "${value}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Expected a non-negative integer, got '${value}'"
+            exit 1
+          fi
+        done
+        if [ "${RETRY_INTERVAL}" -eq 0 ]; then
+          echo "::error::retry-interval-seconds must be greater than zero"
+          exit 1
+        fi
+        if [ -n "${VERIFY_TIMEOUT_SERV_MINUTES}" ] \
+          && ! [[ "${VERIFY_TIMEOUT_SERV_MINUTES}" =~ ^[0-9]+$ ]]; then
+          echo "::error::Expected a non-negative integer, got '${VERIFY_TIMEOUT_SERV_MINUTES}'"
+          exit 1
+        fi
+        {
+          echo "service_ready_max_retries=$(( VERIFY_TIMEOUT_MINUTES * 60 / RETRY_INTERVAL ))"
+          echo "service_ready_retry_interval=${RETRY_INTERVAL}s"
+        } >> "$GITHUB_OUTPUT"
+        if [ -n "${VERIFY_TIMEOUT_SERV_MINUTES}" ]; then
+          echo "service_ready_srvc_max_retries=$(( VERIFY_TIMEOUT_SERV_MINUTES * 60 / RETRY_INTERVAL ))" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Get latest tag
+      id: latest_tag
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO_NAME: ${{ inputs.repository-name }}
+      run: |
+        LATEST_TAG=$(gh api "repos/${REPO_NAME}/releases/latest" --jq '.tag_name')
+        echo "latest_tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
+        echo "Latest tag: ${LATEST_TAG}"
+
+    - name: Generate test matrix
+      id: matrix
+      shell: bash
+      working-directory: ${{ github.workspace }}/qubership-test-pipelines
+      env:
+        SCOPE: ${{ inputs.scope }}
+        ALLOWED_SCOPES: ${{ inputs.allowed-scopes }}
+        COMPONENT: ${{ inputs.component }}
+        SERVICE_BRANCH: ${{ inputs.service-branch }}
+        LATEST_TAG: ${{ steps.latest_tag.outputs.latest_tag }}
+        MATRIX_SCRIPT: ${{ github.action_path }}/matrix.sh
+      run: |
+        if [[ ",${ALLOWED_SCOPES}," != *",${SCOPE},"* ]]; then
+          echo "::error::Invalid scope parameter '${SCOPE}'. Must be one of: ${ALLOWED_SCOPES}."
+          exit 1
+        fi
+        if [[ "${SCOPE}" == "pr" ]]; then
+          CONFIG_FILE="./workflow-config/${COMPONENT}.yaml"
+        else
+          CONFIG_FILE="./workflow-config/${COMPONENT}_${SCOPE}.yaml"
+        fi
+        bash "${MATRIX_SCRIPT}" "${LATEST_TAG}" "${CONFIG_FILE}" "${SERVICE_BRANCH}"
+
+    - name: Parse service image versions
+      id: images
+      if: inputs.service-versions-json != ''
+      shell: bash
+      env:
+        VERSIONS_JSON: ${{ inputs.service-versions-json }}
+      run: |
+        IMAGES=$(echo "${VERSIONS_JSON}" | jq -c '.')
+        echo "Service images: ${IMAGES}"
+        echo "service_images=${IMAGES}" >> "$GITHUB_OUTPUT"
