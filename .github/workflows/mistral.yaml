@@ -187,18 +187,18 @@ jobs:
           persist-credentials: false
 
       - name: Create cluster
-        uses: ./qubership-test-pipelines/actions/shared/create_cluster
+        uses: $/actions/shared/create_cluster
       # == 01 End ======= Common pre-steps for all tests =======
 
       # == 02 Start ======= Specific steps for TLS =======
       - name: Setup TLS
         if: matrix.test.tls == true
-        uses: ./qubership-test-pipelines/actions/shared/setup_tls
+        uses: $/actions/shared/setup_tls
       # == 02 End ======= Specific steps for TLS =======
 
       # == 03 Start ======= PostgreSQL dependency =======
       - name: Install PostgreSQL
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: postgres_install
         with:
           # TLS jobs use a TLS-enabled PostgreSQL dependency, other jobs use the lite one
@@ -211,7 +211,7 @@ jobs:
           namespace: ${{ env.PG_NAMESPACE }}
 
       - name: Verify PostgreSQL installation
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.PG_NAMESPACE }}
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -220,7 +220,7 @@ jobs:
 
       - name: Collect Diagnostics PostgreSQL installation
         if: ${{ !cancelled() && steps.postgres_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.PG_NAMESPACE }}
           artifact_name: PostgreSQL_Installation
@@ -229,7 +229,7 @@ jobs:
 
       # == 04 Start ======= RabbitMQ dependency =======
       - name: Install RabbitMQ
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: rabbitmq_install
         with:
           # TLS jobs use a TLS-enabled RabbitMQ dependency, other jobs use the lite one
@@ -242,7 +242,7 @@ jobs:
           namespace: ${{ env.RABBIT_NAMESPACE }}
 
       - name: Verify RabbitMQ installation
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.RABBIT_NAMESPACE }}
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -251,7 +251,7 @@ jobs:
 
       - name: Collect Diagnostics RabbitMQ installation
         if: ${{ !cancelled() && steps.rabbitmq_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.RABBIT_NAMESPACE }}
           artifact_name: RabbitMQ_Installation
@@ -263,7 +263,7 @@ jobs:
         run: cat qubership-test-pipelines/${{ matrix.test.install.template }}
 
       - name: Install Mistral [${{ matrix.test.install.version }}]
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: mistral_install
         with:
           path_to_template: ${{ matrix.test.install.template }}
@@ -275,7 +275,7 @@ jobs:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
 
       - name: Get Installed Mistral CRD name
-        uses: ./qubership-test-pipelines/actions/shared/get_crds
+        uses: $/actions/shared/get_crds
         id: install_mistral_get_crds
         with:
           crd_location: ${{ inputs.repository_name }}/${{ env.MISTRAL_CHART }}/crds
@@ -283,7 +283,7 @@ jobs:
       # The Mistral ATP pod is the final readiness criterion, so no CR readiness check is used:
       # verify_installation skips CR checks when crd_list is empty and still checks resources.
       - name: Verify Mistral installation [${{ matrix.test.install.version }}]
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -299,7 +299,7 @@ jobs:
 
       - name: Collect Diagnostics Mistral installation [${{ matrix.test.install.version }}]
         if: ${{ !cancelled() && steps.mistral_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
           artifact_name: Mistral_Installation_${{ matrix.test.install.artifact_name }}
@@ -314,7 +314,7 @@ jobs:
 
       - name: Upgrade Mistral to [${{ matrix.test.upgrade.version }}]
         if: matrix.test.sequence == 'upgrade'
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: mistral_upgrade
         with:
           path_to_template: ${{ matrix.test.upgrade.template }}
@@ -335,7 +335,7 @@ jobs:
 
       - name: Verify Mistral upgrade [${{ matrix.test.upgrade.version }}]
         if: matrix.test.sequence == 'upgrade'
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -350,7 +350,7 @@ jobs:
 
       - name: Collect Diagnostics Mistral upgrade [${{ matrix.test.upgrade.version }}]
         if: ${{ !cancelled() && steps.mistral_upgrade.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.MISTRAL_NAMESPACE }}
           artifact_name: Mistral_Upgrade_${{ matrix.test.upgrade.artifact_name }}
@@ -371,6 +371,6 @@ jobs:
           path: qubership-test-pipelines
           persist-credentials: false
       - name: Check job status
-        uses: ./qubership-test-pipelines/actions/shared/check_job_status
+        uses: $/actions/shared/check_job_status
         with:
           job_result: ${{ needs.Mistral-Test-Cases.result }}
