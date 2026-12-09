@@ -18,7 +18,7 @@ on:
       pipeline_branch:
         description: Deprecated. Test pipeline branch name
         type: string
-        required: true
+        required: false
       runner_type:
         description: Runner type (self-hosted or ubuntu-latest)
         type: string
@@ -53,7 +53,7 @@ on:
       pipeline_branch:
         description: Deprecated. Test pipeline branch name
         type: string
-        required: true
+        required: false
       runner_type:
         description: Runner type (self-hosted or ubuntu-latest)
         type: string
