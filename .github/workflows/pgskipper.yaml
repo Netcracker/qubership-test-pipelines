@@ -246,31 +246,26 @@ jobs:
 
       - name: Add s3 bucket for Allure report
         if: matrix.test.allure == true && inputs.allure == true
-        run: >-
-          python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.core_template }}'
-          --path='tests/atpReport/enabled'
-          --value='true'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.core_template }}'
-          --path='tests/atpReport/atpStorage/username'
-          --value='${{secrets.AWS_S3_ACCESS_KEY_ID}}'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.core_template }}'
-          --path='tests/atpReport/atpStorage/password'
-          --value='${{secrets.AWS_S3_ACCESS_KEY_SECRET}}'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.services_template }}'
-          --path='tests/atpReport/enabled'
-          --value='true'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.services_template }}'
-          --path='tests/atpReport/atpStorage/username'
-          --value='${{secrets.AWS_S3_ACCESS_KEY_ID}}'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.services_template }}'
-          --path='tests/atpReport/atpStorage/password'
-          --value='${{secrets.AWS_S3_ACCESS_KEY_SECRET}}'
+        env:
+          ACCESS_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
+          CORE_TEMPLATE: ${{ matrix.test.install.core_template }}
+          SERVICES_TEMPLATE: ${{ matrix.test.install.services_template }}
+        run: |
+          core="qubership-test-pipelines/${CORE_TEMPLATE}"
+          services="qubership-test-pipelines/${SERVICES_TEMPLATE}"
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${core}" --path='tests/atpReport/enabled' --value='true'
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${core}" --path='tests/atpReport/atpStorage/username' --value-env ACCESS_KEY
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${core}" --path='tests/atpReport/atpStorage/password' --value-env SECRET_KEY
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${services}" --path='tests/atpReport/enabled' --value='true'
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${services}" --path='tests/atpReport/atpStorage/username' --value-env ACCESS_KEY
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${services}" --path='tests/atpReport/atpStorage/password' --value-env SECRET_KEY
       # == End ======= Specific steps for Allure report =======
 
       # == 02 Start ======= Core installation steps =======
