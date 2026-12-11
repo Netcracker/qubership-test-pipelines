@@ -199,7 +199,7 @@ jobs:
           persist-credentials: false
 
       - name: Create cluster
-        uses: ./qubership-test-pipelines/actions/shared/create_cluster
+        uses: $/actions/shared/create_cluster
       # == 01 End ======= Common pre-steps for all tests =======
 
       # == Start ======= ClickHouse-specific dependency: ZooKeeper =======
@@ -209,7 +209,7 @@ jobs:
 
       - name: Clean Install Zookeeper [LATEST]
         if: matrix.test.zookeeper == true
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: zoo_install
         with:
           path_to_template: templates/zookeeper-service/zookeeper_install_APP_k8s.yml
@@ -221,14 +221,14 @@ jobs:
 
       - name: Get Installed Zookeeper CRD name
         if: matrix.test.zookeeper == true
-        uses: ./qubership-test-pipelines/actions/shared/get_crds
+        uses: $/actions/shared/get_crds
         id: install_zoo_get_crds
         with:
           crd_location: Netcracker/qubership-zookeeper/operator/charts/helm/zookeeper-service/crds
 
       - name: Verify Zookeeper installation
         if: matrix.test.zookeeper == true
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: zookeeper
           service_ready_max_retries: 80
@@ -238,7 +238,7 @@ jobs:
 
       - name: Collect Diagnostics Zookeeper installation
         if: ${{ !cancelled() && steps.zoo_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: zookeeper
           artifact_name: Install_Zookeeper_${{ matrix.test.install.artifact_name }}
@@ -249,14 +249,14 @@ jobs:
       # == Start ======= Specific steps for TLS =======
       - name: Setup TLS
         if: matrix.test.tls == true
-        uses: ./qubership-test-pipelines/actions/shared/setup_tls
+        uses: $/actions/shared/setup_tls
       # == End ======= Specific steps for TLS =======
 
       # == Start ======= Specific steps for S3 =======
       - name: Create S3 bucket
         id: create_bucket
         if: matrix.test.install.s3 == true
-        uses: ./qubership-test-pipelines/actions/shared/setup_s3_bucket
+        uses: $/actions/shared/setup_s3_bucket
         with:
           aws_access_key_id: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
@@ -304,7 +304,7 @@ jobs:
         run: cat qubership-test-pipelines/${{ matrix.test.install.template }}
 
       - name: Install ClickHouse Operator [${{ matrix.test.install.version }}]
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: clickhouse_operator_install
         with:
           path_to_template: ${{ matrix.test.install.template }}
@@ -317,7 +317,7 @@ jobs:
           restricted: ${{ matrix.test.restricted }}
 
       - name: Verify ClickHouse Operator installation
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.namespace }}
           check_tests: false
@@ -326,7 +326,7 @@ jobs:
 
       - name: Collect Diagnostics ClickHouse Operator installation
         if: ${{ !cancelled() && steps.clickhouse_operator_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.namespace }}
           artifact_name: ClickHouse_Operator_Install_${{ matrix.test.install.artifact_name }}
@@ -342,7 +342,7 @@ jobs:
 
       # == 03 Start ===== Install ClickHouse Services =====
       - name: Install ClickHouse Services [${{ matrix.test.install.version }}]
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: clickhouse_services_install
         with:
           path_to_template: ${{ matrix.test.install.template }}
@@ -355,7 +355,7 @@ jobs:
           restricted: ${{ matrix.test.restricted }}
 
       - name: Verify ClickHouse Services installation
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.namespace }}
           test_completion_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -365,7 +365,7 @@ jobs:
 
       - name: Collect Diagnostics ClickHouse Services installation
         if: ${{ !cancelled() && steps.clickhouse_services_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.namespace }}
           artifact_name: ClickHouse_Services_Install_${{ matrix.test.install.artifact_name }}
@@ -375,7 +375,7 @@ jobs:
       # == 04 Start ===== Upgrade ClickHouse Operator =====
       - name: Upgrade ClickHouse Operator to [${{ matrix.test.upgrade.version }}]
         if: matrix.test.sequence == 'upgrade'
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: clickhouse_operator_upgrade
         with:
           path_to_template: ${{ matrix.test.upgrade.template }}
@@ -389,7 +389,7 @@ jobs:
 
       - name: Verify ClickHouse Operator upgrade
         if: matrix.test.sequence == 'upgrade'
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.namespace }}
           check_tests: false
@@ -398,7 +398,7 @@ jobs:
 
       - name: Collect Diagnostics ClickHouse Operator upgrade
         if: ${{ !cancelled() && steps.clickhouse_operator_upgrade.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.namespace }}
           artifact_name: ClickHouse_Operator_Upgrade_${{ matrix.test.upgrade.artifact_name }}
@@ -415,7 +415,7 @@ jobs:
       # == 05 Start ===== Upgrade ClickHouse Services =====
       - name: Upgrade ClickHouse Services to [${{ matrix.test.upgrade.version }}]
         if: matrix.test.sequence == 'upgrade'
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: clickhouse_services_upgrade
         with:
           path_to_template: ${{ matrix.test.upgrade.template }}
@@ -429,7 +429,7 @@ jobs:
 
       - name: Verify ClickHouse Services upgrade
         if: matrix.test.sequence == 'upgrade'
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: ${{ env.namespace }}
           test_completion_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -439,7 +439,7 @@ jobs:
 
       - name: Collect Diagnostics ClickHouse Services upgrade
         if: ${{ !cancelled() && steps.clickhouse_services_upgrade.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: ${{ env.namespace }}
           artifact_name: ClickHouse_Services_Upgrade_${{ matrix.test.upgrade.artifact_name }}
@@ -449,7 +449,7 @@ jobs:
       # == Start ======= Specific steps for S3 =======
       - name: Delete S3 bucket
         if: always() && (matrix.test.install.s3 == true || matrix.test.upgrade.s3 == true)
-        uses: ./qubership-test-pipelines/actions/shared/cleanup_s3_bucket
+        uses: $/actions/shared/cleanup_s3_bucket
         with:
           aws_access_key_id: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
@@ -470,6 +470,6 @@ jobs:
           path: qubership-test-pipelines
           persist-credentials: false
       - name: Check job status
-        uses: ./qubership-test-pipelines/actions/shared/check_job_status
+        uses: $/actions/shared/check_job_status
         with:
           job_result: ${{ needs.ClickHouse-Test-Cases.result }}

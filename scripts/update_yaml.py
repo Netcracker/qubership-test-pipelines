@@ -15,7 +15,9 @@ def parse_value(value: str):
 
 
 def resolve_value(args_):
-    """Return the new value from --value or from the environment variable named by --value-env."""
+    """Return the new value from --value or from the environment variable
+    named by --value-env.
+    """
     if args_.value is not None:
         return args_.value
     try:
