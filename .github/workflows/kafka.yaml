@@ -272,20 +272,19 @@ jobs:
 
       - name: Add S3 secrets to Kafka template
         if: matrix.test.install.s3 == true
-        # zizmor: ignore[template-injection]
+        env:
+          ACCESS_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
+          BUCKET_NAME: ${{ steps.create_bucket.outputs.bucket_name }}
+          TEMPLATE: ${{ matrix.test.install.kafka_service_template }}
         run: |
+          file="qubership-test-pipelines/${TEMPLATE}"
           python qubership-test-pipelines/scripts/update_yaml.py \
-            --file='qubership-test-pipelines/${{ matrix.test.install.kafka_service_template }}' \
-            --path='global/secrets/backupDaemon/s3/keyId' \
-            --value='${{ secrets.AWS_S3_ACCESS_KEY_ID }}' \
-          && python qubership-test-pipelines/scripts/update_yaml.py \
-            --file='qubership-test-pipelines/${{ matrix.test.install.kafka_service_template }}' \
-            --path='global/secrets/backupDaemon/s3/keySecret' \
-            --value='${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}' \
-          && python qubership-test-pipelines/scripts/update_yaml.py \
-            --file='qubership-test-pipelines/${{ matrix.test.install.kafka_service_template }}' \
-            --path='backupDaemon/s3/bucket' \
-            --value="${{ steps.create_bucket.outputs.bucket_name }}"
+            --file="${file}" --path='global/secrets/backupDaemon/s3/keyId' --value-env ACCESS_KEY
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='global/secrets/backupDaemon/s3/keySecret' --value-env SECRET_KEY
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='backupDaemon/s3/bucket' --value-env BUCKET_NAME
       # == End update YAML secrets if needed =======
 
       # == Start ======= Specific steps for Allure report =======
@@ -295,19 +294,18 @@ jobs:
 
       - name: Add s3 backet for Allure report
         if: matrix.test.allure == true && inputs.allure == true
-        run: >-
-          python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.kafka_service_template }}'
-          --path='integrationTests/atpReport/enabled'
-          --value='true'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.kafka_service_template }}'
-          --path='integrationTests/atpReport/atpStorage/username'
-          --value='${{secrets.AWS_S3_ACCESS_KEY_ID}}'
-          && python qubership-test-pipelines/scripts/update_yaml.py
-          --file='qubership-test-pipelines/${{ matrix.test.install.kafka_service_template }}'
-          --path='integrationTests/atpReport/atpStorage/password'
-          --value='${{secrets.AWS_S3_ACCESS_KEY_SECRET}}'
+        env:
+          ACCESS_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
+          TEMPLATE: ${{ matrix.test.install.kafka_service_template }}
+        run: |
+          file="qubership-test-pipelines/${TEMPLATE}"
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='integrationTests/atpReport/enabled' --value='true'
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='integrationTests/atpReport/atpStorage/username' --value-env ACCESS_KEY
+          python qubership-test-pipelines/scripts/update_yaml.py \
+            --file="${file}" --path='integrationTests/atpReport/atpStorage/password' --value-env SECRET_KEY
       # == End ======= Specific steps for Allure report =======
 
       # == Start kafka installation tests =======
