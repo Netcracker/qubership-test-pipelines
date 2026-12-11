@@ -181,19 +181,19 @@ jobs:
           persist-credentials: false
 
       - name: Create cluster
-        uses: ./qubership-test-pipelines/actions/shared/create_cluster
+        uses: $/actions/shared/create_cluster
       # == 01 End ======= Common pre-steps for all tests =======
 
       # == Start ======= Specific steps for TLS =======
       - name: Setup TLS
         if: ${{ matrix.test.tls == true }}
-        uses: ./qubership-test-pipelines/actions/shared/setup_tls
+        uses: $/actions/shared/setup_tls
       # == End ======= Specific steps for TLS =======
 
       # == Start Monitoring installation tests =======
       - name: Install Monitoring
         if: matrix.test.monitoring == true
-        uses: ./qubership-test-pipelines/actions/shared/install_monitoring
+        uses: $/actions/shared/install_monitoring
         with:
           artifact_name: Install_Monitoring_${{ matrix.test.install.artifact_name }}
           service_ready_max_retries: 500
@@ -204,7 +204,7 @@ jobs:
         run: cat qubership-test-pipelines/${{ matrix.test.install.template }}
 
       - name: Install Redis [${{ matrix.test.install.version }}]
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: redis_install
         with:
           path_to_template: ${{ matrix.test.install.template }}
@@ -216,13 +216,13 @@ jobs:
           namespace: redis
 
       - name: Get Installed Redis CRD name
-        uses: ./qubership-test-pipelines/actions/shared/get_crds
+        uses: $/actions/shared/get_crds
         id: install_redis_get_crds
         with:
           crd_location: ${{ inputs.repository_name }}/${{ env.PATH_TO_CHART }}/crds
 
       - name: Verify Redis installation [${{ matrix.test.install.version }}]
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: redis
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -231,7 +231,7 @@ jobs:
 
       - name: Collect Diagnostics Redis installation [${{ matrix.test.install.version }}]
         if: ${{ !cancelled() && steps.redis_install.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: redis
           artifact_name: Installation_${{ matrix.test.install.artifact_name }}
@@ -255,7 +255,7 @@ jobs:
 
       - name: Upgrade Redis to [${{ matrix.test.upgrade.version }}]
         if: ${{ matrix.test.sequence == 'upgrade' }}
-        uses: ./qubership-test-pipelines/actions/shared/helm_deploy
+        uses: $/actions/shared/helm_deploy
         id: redis_upgrade
         with:
           path_to_template: ${{ matrix.test.upgrade.template }}
@@ -269,7 +269,7 @@ jobs:
 
       - name: Get Upgraded Redis CRD name
         if: ${{ matrix.test.sequence == 'upgrade' }}
-        uses: ./qubership-test-pipelines/actions/shared/get_crds
+        uses: $/actions/shared/get_crds
         id: upgrade_redis_get_crds
         with:
           crd_location: ${{ inputs.repository_name }}/${{ env.PATH_TO_CHART }}/crds
@@ -280,7 +280,7 @@ jobs:
 
       - name: Verify Redis upgrade to [${{ matrix.test.upgrade.version }}]
         if: ${{ matrix.test.sequence == 'upgrade' }}
-        uses: ./qubership-test-pipelines/actions/shared/verify_installation
+        uses: $/actions/shared/verify_installation
         with:
           namespace: redis
           service_ready_max_retries: ${{ env.SERVICE_READY_MAX_RETRIES }}
@@ -289,7 +289,7 @@ jobs:
 
       - name: Collect Diagnostics Redis upgrade to [${{ matrix.test.upgrade.version }}]
         if: ${{ !cancelled() && steps.redis_upgrade.conclusion != 'skipped' }}
-        uses: ./qubership-test-pipelines/actions/shared/collect_diag_info
+        uses: $/actions/shared/collect_diag_info
         with:
           namespace: redis
           artifact_name: Upgrade_${{ matrix.test.upgrade.artifact_name }}
@@ -310,6 +310,6 @@ jobs:
           path: qubership-test-pipelines
           persist-credentials: false
       - name: Check job status
-        uses: ./qubership-test-pipelines/actions/shared/check_job_status
+        uses: $/actions/shared/check_job_status
         with:
           job_result: ${{ needs.Redis-Test-Cases.result }}
