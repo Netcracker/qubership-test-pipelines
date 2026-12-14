@@ -38,7 +38,7 @@ runs:
       # language=bash
       run: |
         # ▶️ Install Istio (Helm)
-        helm repo add istio https://istio-release.storage.googleapis.com/charts
+        helm repo add istio https://blob.istio.io/istio-release/charts
         helm repo update
 
         helm install istio-base istio/base -n "${NAMESPACE}" --create-namespace --version 1.24.2 --wait
