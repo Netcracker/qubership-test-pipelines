@@ -16,9 +16,9 @@ on:
         type: string
         default: main
       pipeline_branch:
-        description: Test pipeline branch name
+        description: "Deprecated: ignored, pipeline files are taken from the commit of this workflow"
         type: string
-        required: true
+        required: false
       runner_type:
         description: Runner type (self-hosted or ubuntu-latest)
         type: string
@@ -51,9 +51,9 @@ on:
         type: string
         default: main
       pipeline_branch:
-        description: Test pipeline branch name
+        description: "Deprecated: ignored, pipeline files are taken from the commit of this workflow"
         type: string
-        required: true
+        required: false
       runner_type:
         description: Runner type (self-hosted or ubuntu-latest)
         type: string
@@ -80,63 +80,33 @@ jobs:
     if: ${{ !inputs.skip_tests }}
     runs-on: ${{ inputs.runner_type }}
     outputs:
-      versions: ${{ steps.process-versions.outputs.versions }}
-      matrix: ${{ steps.process-versions.outputs.matrix }}
-      service_ready_max_retries: ${{ steps.calc-timeout.outputs.service_ready_max_retries }}
-      service_ready_retry_interval: ${{ steps.calc-timeout.outputs.service_ready_retry_interval }}
+      matrix: ${{ steps.prepare.outputs.matrix }}
+      service_ready_max_retries: ${{ steps.prepare.outputs.service-ready-max-retries }}
+      service_ready_retry_interval: ${{ steps.prepare.outputs.service-ready-retry-interval }}
+      rabbitmq_version: ${{ steps.rabbitmq-version.outputs.latest_tag }}
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve test matrix
+        id: prepare
+        uses: $/actions/shared/resolve_matrix
         with:
-          ref: ${{ inputs.service_branch }}
-          repository: ${{ inputs.repository_name }}
-          path: qubership-mistral
-          persist-credentials: false
+          pipeline-repository: ${{ job.workflow_repository }}
+          pipeline-ref: ${{ job.workflow_sha }}
+          component: mistral
+          repository-name: ${{ inputs.repository_name }}
+          service-branch: ${{ inputs.service_branch }}
+          scope: ${{ inputs.scope }}
+          allowed-scopes: pr,nightly
+          verify-timeout-minutes: ${{ inputs.verify_timeout_minutes }}
 
-      - name: Checkout pipeline
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.pipeline_branch }}
-          repository: netcracker/qubership-test-pipelines
-          path: qubership-test-pipelines
-          persist-credentials: false
-
-      - name: Calculate verify timeout parameters
-        id: calc-timeout
-        run: |
-          RETRY_INTERVAL=10
-          MAX_RETRIES=$(( ${{ inputs.verify_timeout_minutes }} * 60 / RETRY_INTERVAL ))
-          echo "service_ready_max_retries=$MAX_RETRIES" >> $GITHUB_OUTPUT
-          echo "service_ready_retry_interval=${RETRY_INTERVAL}s" >> $GITHUB_OUTPUT
-
-      - name: Get latest tag
-        id: get-latest-tag
+      - name: Get latest RabbitMQ release tag
+        id: rabbitmq-version
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO_NAME: ${{ inputs.repository_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO_NAME: Netcracker/qubership-rabbitmq
         run: |
-          LATEST_TAG=$(gh api repos/${REPO_NAME}/releases/latest --jq '.tag_name')
-          echo "latest_tag=$LATEST_TAG" >> $GITHUB_OUTPUT
-          echo "Latest tag: $LATEST_TAG"
-
-      - name: Process latest tag and matrix generation
-        id: process-versions
-        env:
-          SCOPE: ${{ inputs.scope }}
-          LATEST_TAG: ${{ steps.get-latest-tag.outputs.latest_tag }}
-          SERVICE_BRANCH: ${{ inputs.service_branch }}
-        working-directory: ${{ github.workspace }}/qubership-test-pipelines
-        run: |
-          chmod +x ./scripts/matrix.sh
-          if [[ "$SCOPE" == "nightly" ]]; then
-            CONFIG_FILE="./workflow-config/mistral_nightly.yaml"
-          elif [[ "$SCOPE" == "pr" ]]; then
-            CONFIG_FILE="./workflow-config/mistral.yaml"
-          else
-            echo "::error::Invalid scope parameter '$SCOPE'. Must be 'pr' or 'nightly'"
-            exit 1
-          fi
-          ./scripts/matrix.sh "$LATEST_TAG" "$CONFIG_FILE" "$SERVICE_BRANCH"
+          LATEST_TAG=$(gh api "repos/${REPO_NAME}/releases/latest" --jq '.tag_name')
+          echo "latest_tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Latest RabbitMQ tag: ${LATEST_TAG}"
 
   Mistral-Test-Cases:
     if: ${{ !inputs.skip_tests }}
@@ -154,6 +124,7 @@ jobs:
       RABBIT_NAMESPACE: rabbitmq
       RABBIT_REPOSITORY: Netcracker/qubership-rabbitmq
       RABBIT_CHART: operator/charts/helm/rabbitmq
+      RABBITMQ_VERSION: ${{ needs.prepare.outputs.rabbitmq_version }}
       MISTRAL_NAMESPACE: mistral
       MISTRAL_CHART: operator/deployments/charts/mistral-operator
       SERVICE_READY_MAX_RETRIES: ${{ needs.prepare.outputs.service_ready_max_retries }}
@@ -181,8 +152,8 @@ jobs:
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.pipeline_branch }}
-          repository: netcracker/qubership-test-pipelines
+          ref: ${{ job.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
           path: qubership-test-pipelines
           persist-credentials: false
 
@@ -232,9 +203,8 @@ jobs:
         uses: $/actions/shared/helm_deploy
         id: rabbitmq_install
         with:
-          # TLS jobs use a TLS-enabled RabbitMQ dependency, other jobs use the lite one
           path_to_template: ${{ matrix.test.tls == true && 'templates/rabbitmq-service/rabbitmq_clean_sc_tls_lite.yml' || 'templates/rabbitmq-service/rabbitmq_clean_sc_lite.yml' }}
-          service_branch: main
+          service_branch: ${{ env.RABBITMQ_VERSION }}
           restricted: false
           service_name: rabbitmq
           repository_name: ${{ env.RABBIT_REPOSITORY }}
@@ -255,7 +225,7 @@ jobs:
         with:
           namespace: ${{ env.RABBIT_NAMESPACE }}
           artifact_name: RabbitMQ_Installation
-          service_branch: main
+          service_branch: ${{ env.RABBITMQ_VERSION }}
       # == 04 End ======= RabbitMQ dependency =======
 
       # == 05 Start ======= Mistral installation =======
@@ -366,8 +336,8 @@ jobs:
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.pipeline_branch }}
-          repository: netcracker/qubership-test-pipelines
+          ref: ${{ job.workflow_sha }}
+          repository: ${{ job.workflow_repository }}
           path: qubership-test-pipelines
           persist-credentials: false
       - name: Check job status
