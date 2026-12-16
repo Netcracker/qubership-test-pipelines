@@ -238,6 +238,7 @@ jobs:
         with:
           path_to_template: ${{ matrix.test.install.template }}
           service_branch: ${{ matrix.test.install.version }}
+          path_to_charts_values_config: .github/helm-charts-release-config.yaml
           restricted: ${{ matrix.test.restricted }}
           service_name: mistral-operator
           repository_name: ${{ inputs.repository_name }}
@@ -289,6 +290,7 @@ jobs:
         with:
           path_to_template: ${{ matrix.test.upgrade.template }}
           service_branch: ${{ matrix.test.upgrade.version }}
+          path_to_charts_values_config: .github/helm-charts-release-config.yaml
           deploy_mode: upgrade
           # The operator keeps updating .spec.mistral.lastUpdate, which makes a Server-Side Apply
           # upgrade fail with a field ownership conflict, so use client-side apply for the upgrade

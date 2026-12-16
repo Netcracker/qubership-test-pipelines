@@ -35,6 +35,7 @@ GitHub Action to install or upgrade Kubernetes services using Helm.
 | `resource_folder` | Path (relative to repo root) to a folder of Kubernetes manifests applied with `kubectl create` before installation. Pass an empty string to skip. | Yes | - |
 | `branch_name_separator` | Character used to replace `/` when normalizing the service branch name into an image tag. | No | `_` |
 | `image_replacement` | Full image name including tag to pin in `values.yaml`, e.g. `pgskipper-docker-patroni-18`. The base name (everything before the last `-`) is used to locate the existing value. Skipped when empty. | No | `""` |
+| `path_to_charts_values_config` | Path to the `charts-values-update-action` configuration file inside the service repository. | No | `.github/charts-values-update-config.yaml` |
 
 ---
 
