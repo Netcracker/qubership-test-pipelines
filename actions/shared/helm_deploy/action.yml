@@ -68,6 +68,12 @@ inputs:
     required: false
     default: ""
 
+  path_to_charts_values_config:
+    description: |
+      Path to the charts-values-update configuration file in the service repository
+    required: false
+    default: .github/charts-values-update-config.yaml
+
   disable_server_side_apply:
     description: |
       Use client-side apply (--server-side=false) instead of Helm server-side apply.
@@ -246,7 +252,7 @@ runs:
       uses: netcracker/qubership-workflow-hub/actions/charts-values-update-action@bea3f70f0a42c5e19af0ab3d5ea2d64b9114730c # v3.1.0
       with:
         release-version: ${{steps.normalize_service_branch.outputs.service_branch_updated}}
-        config-file: .github/charts-values-update-config.yaml
+        config-file: ${{ inputs.path_to_charts_values_config }}
         create-release-branch: false
         version-replace-method: parse
         working-directory: ${{inputs.repository_name}}
