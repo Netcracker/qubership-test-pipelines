@@ -33,3 +33,5 @@ backupDaemon:
 integrationTests:
   enabled: true
   tags: smoke
+idpProxy:
+  enabled: false

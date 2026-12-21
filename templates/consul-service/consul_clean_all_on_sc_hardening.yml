@@ -54,3 +54,5 @@ statusProvisioner:
   lifetimeAfterCompletion: 120
   integrationTestsTimeout: 600
   podReadinessTimeout: 900
+idpProxy:
+  enabled: false

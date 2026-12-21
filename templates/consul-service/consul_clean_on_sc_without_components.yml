@@ -20,3 +20,5 @@ monitoring:
   enabled: false
 client:
   enabled: false
+idpProxy:
+  enabled: false
