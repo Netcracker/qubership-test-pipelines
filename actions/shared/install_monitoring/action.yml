@@ -11,6 +11,13 @@ inputs:
       Example: Install_Monitoring_<artifact_name>
     required: true
 
+  template_root:
+    description: |
+      Root directory used to resolve the monitoring values template on the runner.
+      Forwarded to the nested helm_deploy action.
+    required: false
+    default: qubership-test-pipelines
+
   check_tests:
     description: |
       Enable test checks in monitoring verification.
@@ -43,6 +50,7 @@ runs:
       id: monitoring_install
       with:
         path_to_template: templates/monitoring/vm_without_tests.yml
+        template_root: ${{ inputs.template_root }}
         service_branch: ${{ inputs.monitoring_branch }}
         service_name: monitoring
         repository_name: Netcracker/qubership-monitoring-operator

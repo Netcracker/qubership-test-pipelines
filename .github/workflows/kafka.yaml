@@ -120,6 +120,9 @@ on:
       AWS_S3_ACCESS_KEY_SECRET:
         required: true
 
+env:
+  KAFKA_CONFIG_ROOT: service-test-config/integration-tests/pipeline
+
 jobs:
   prepare:
     if: ${{ !inputs.skip_tests }}
@@ -130,7 +133,23 @@ jobs:
       service_ready_retry_interval: ${{ steps.prepare.outputs.service-ready-retry-interval }}
       service_ready_srvc_max_retries: ${{ steps.prepare.outputs.service-ready-srvc-max-retries }}
       service_images: ${{ steps.prepare.outputs.service-images }}
+      config_sha: ${{ steps.config_sha.outputs.sha }}
     steps:
+      - name: Checkout service configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.repository_name }}
+          ref: ${{ inputs.service_branch }}
+          path: service-test-config
+          persist-credentials: false
+
+      - name: Resolve service configuration SHA
+        id: config_sha
+        shell: bash
+        working-directory: ${{ github.workspace }}/service-test-config
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Resolve test matrix
         id: prepare
         uses: $/actions/shared/resolve_matrix
@@ -145,6 +164,7 @@ jobs:
           verify-timeout-minutes: ${{ inputs.verify_timeout_core_minutes }}
           verify-timeout-serv-minutes: ${{ inputs.verify_timeout_serv_minutes }}
           service-versions-json: ${{ inputs.service_versions_json }}
+          config-file: ${{ env.KAFKA_CONFIG_ROOT }}/workflow-config/kafka.yaml
 
   Kafka-Test-Cases:
     if: ${{ !inputs.skip_tests }}
@@ -182,6 +202,13 @@ jobs:
           repository: ${{ job.workflow_repository }}
           path: qubership-test-pipelines
           persist-credentials: false
+      - name: Checkout service configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.repository_name }}
+          ref: ${{ needs.prepare.outputs.config_sha }}
+          path: service-test-config
+          persist-credentials: false
       - name: Create cluster
         uses: $/actions/shared/create_cluster
       # == 01 End ======= Common pre-steps for all tests =======
@@ -198,12 +225,16 @@ jobs:
         uses: $/actions/shared/install_monitoring
         with:
           artifact_name: Install_Monitoring_${{ matrix.service_image }}_${{ matrix.test.install.artifact_name }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
       # == End Monitoring installation tests =======
 
       # == Start Zookeeper installation tests =======
       - name: Print install deployment parameters
         if: matrix.test.install.zookeeper == true
-        run: cat qubership-test-pipelines/${{ matrix.test.install.zookeeper_template }}
+        env:
+          TEMPLATE: ${{ matrix.test.install.zookeeper_template }}
+        run: |
+          echo "Using template: ${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
 
       - name: Clean Install Zookeeper [LATEST]
         if: matrix.test.install.zookeeper == true
@@ -211,6 +242,7 @@ jobs:
         id: zoo_install
         with:
           path_to_template: ${{ matrix.test.install.zookeeper_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: main
           service_name: zookeeper-service
           repository_name: Netcracker/qubership-zookeeper
@@ -278,7 +310,13 @@ jobs:
           BUCKET_NAME: ${{ steps.create_bucket.outputs.bucket_name }}
           TEMPLATE: ${{ matrix.test.install.kafka_service_template }}
         run: |
-          file="qubership-test-pipelines/${TEMPLATE}"
+          file="${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
+          if [[ "${TEMPLATE}" == /* ||
+                ! -f "${file}" ||
+                "$(realpath -- "${file}")" != "$(realpath -- "${KAFKA_CONFIG_ROOT}")/"* ]]; then
+            echo "::error::Invalid template path: ${TEMPLATE}"
+            exit 1
+          fi
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${file}" --path='global/secrets/backupDaemon/s3/keyId' --value-env ACCESS_KEY
           python qubership-test-pipelines/scripts/update_yaml.py \
@@ -299,7 +337,13 @@ jobs:
           SECRET_KEY: ${{ secrets.AWS_S3_ACCESS_KEY_SECRET }}
           TEMPLATE: ${{ matrix.test.install.kafka_service_template }}
         run: |
-          file="qubership-test-pipelines/${TEMPLATE}"
+          file="${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
+          if [[ "${TEMPLATE}" == /* ||
+                ! -f "${file}" ||
+                "$(realpath -- "${file}")" != "$(realpath -- "${KAFKA_CONFIG_ROOT}")/"* ]]; then
+            echo "::error::Invalid template path: ${TEMPLATE}"
+            exit 1
+          fi
           python qubership-test-pipelines/scripts/update_yaml.py \
             --file="${file}" --path='integrationTests/atpReport/enabled' --value='true'
           python qubership-test-pipelines/scripts/update_yaml.py \
@@ -310,13 +354,17 @@ jobs:
 
       # == Start kafka installation tests =======
       - name: Print install deployment parameters
-        run: cat qubership-test-pipelines/${{ matrix.test.install.kafka_template }}
+        env:
+          TEMPLATE: ${{ matrix.test.install.kafka_template }}
+        run: |
+          echo "Using template: ${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
 
       - name: Clean Install Kafka [${{ matrix.test.install.version }}]
         uses: $/actions/shared/helm_deploy
         id: kafka_core_install
         with:
           path_to_template: ${{ matrix.test.install.kafka_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ matrix.test.install.version }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
@@ -361,6 +409,7 @@ jobs:
         id: kafka_service_install
         with:
           path_to_template: ${{ matrix.test.install.kafka_service_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ matrix.test.install.version }}
           service_name: kafka-service
           repository_name: ${{ inputs.repository_name }}
@@ -394,8 +443,11 @@ jobs:
 
       # == Start kafka upgrade tests =======
       - name: Print upgrade deployment parameters
-        run: cat qubership-test-pipelines/${{ matrix.test.upgrade.kafka_template }}
         if: matrix.test.sequence == 'upgrade'
+        env:
+          TEMPLATE: ${{ matrix.test.upgrade.kafka_template }}
+        run: |
+          echo "Using template: ${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
 
       - name: Upgrade Kafka to [${{ matrix.test.upgrade.version }}]
         if: matrix.test.sequence == 'upgrade'
@@ -403,6 +455,7 @@ jobs:
         id: kafka_core_upgrade
         with:
           path_to_template: ${{ matrix.test.upgrade.kafka_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ matrix.test.upgrade.version }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
@@ -447,6 +500,7 @@ jobs:
         id: kafka_service_upgrade
         with:
           path_to_template: ${{ matrix.test.upgrade.kafka_service_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka-service
           repository_name: ${{ inputs.repository_name }}
@@ -498,7 +552,10 @@ jobs:
       # == Start kafka migrate tests =======
       - name: Print migrate deployment parameters
         if: matrix.test.sequence == 'migrate'
-        run: cat qubership-test-pipelines/${{ matrix.test.migrate.kafka_template }}
+        env:
+          TEMPLATE: ${{ matrix.test.migrate.kafka_template }}
+        run: |
+          echo "Using template: ${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
 
       - name: Migrate Kafka to Kraft scheme
         if: matrix.test.sequence == 'migrate'
@@ -506,6 +563,7 @@ jobs:
         id: kafka_migrate
         with:
           path_to_template: ${{ matrix.test.migrate.kafka_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ matrix.test.migrate.version }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
@@ -540,7 +598,10 @@ jobs:
       # Upgrade after migration (Kafka 4)
       - name: Print upgrade deployment parameters (after migrate)
         if: matrix.test.sequence == 'migrate'
-        run: cat qubership-test-pipelines/${{ matrix.test.upgrade.kafka_template }}
+        env:
+          TEMPLATE: ${{ matrix.test.upgrade.kafka_template }}
+        run: |
+          echo "Using template: ${KAFKA_CONFIG_ROOT}/${TEMPLATE}"
 
       - name: Upgrade Kafka to [${{ matrix.test.upgrade.version }}] (after migrate)
         if: matrix.test.sequence == 'migrate'
@@ -548,6 +609,7 @@ jobs:
         id: kafka_core_upgrade_migrate
         with:
           path_to_template: ${{ matrix.test.upgrade.kafka_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ matrix.test.upgrade.version }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
@@ -586,6 +648,7 @@ jobs:
         id: kafka_service_upgrade_migrate
         with:
           path_to_template: ${{ matrix.test.upgrade.kafka_service_template }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka-service
           repository_name: ${{ inputs.repository_name }}
@@ -643,10 +706,6 @@ jobs:
       KFK_SRVC_MAX_ATTEMPTS: ${{ needs.prepare.outputs.service_ready_srvc_max_retries }}
       KFK_SRVC_TIMEOUT: ${{ needs.prepare.outputs.service_ready_retry_interval }}
       KFK_SRVC_PATH_TO_CHART: operator/charts/helm/kafka-service
-      ZK_TEMPLATE: templates/zookeeper-service/zookeeper_install_APP_k8s.yml
-      KAFKA_INSTALL_TEMPLATE: templates/kafka-service/kafka_clean_migration.yml
-      KAFKA_MIGRATE_TEMPLATE: templates/kafka-service/kafka_clean_migration_kraft.yml
-      KAFKA_UPGRADE_TEMPLATE: templates/kafka-service/kafka_clean_kraft.yml
     steps:
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -655,6 +714,48 @@ jobs:
           repository: ${{ job.workflow_repository }}
           path: qubership-test-pipelines
           persist-credentials: false
+
+      - name: Checkout service configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.repository_name }}
+          ref: ${{ needs.prepare.outputs.config_sha }}
+          path: service-test-config
+          persist-credentials: false
+
+      - name: Read Kafka migration configuration
+        shell: bash
+        run: |
+          config="${KAFKA_CONFIG_ROOT}/workflow-config/kafka.yaml"
+          if [[ ! -f "${config}" ]]; then
+            echo "::error::Kafka configuration not found: ${config}"
+            exit 1
+          fi
+          config_json=$(yq -o=json '.' "${config}")
+
+          jq -e '
+            .migration as $m
+            | if ($m | type) != "object" then error("Missing migration section")
+              else
+                ["zookeeper_template","kafka_install_template","kafka_migrate_template",
+                 "kafka_upgrade_template","kafka3_image","kafka4_image"] as $keys
+                | ($keys | map(. as $k | ($m[$k] // null))) as $values
+                | if any($values[]; type != "string") then
+                    error("Migration values must be strings")
+                  elif any($values[]; length == 0 or test("[\r\n]")) then
+                    error("Migration values must be non-empty single-line strings")
+                  else true end
+              end
+          ' <<< "${config_json}" > /dev/null
+
+          {
+            echo "ZK_TEMPLATE=$(echo "${config_json}" | jq -r '.migration.zookeeper_template')"
+            echo "KAFKA_INSTALL_TEMPLATE=$(echo "${config_json}" | jq -r '.migration.kafka_install_template')"
+            echo "KAFKA_MIGRATE_TEMPLATE=$(echo "${config_json}" | jq -r '.migration.kafka_migrate_template')"
+            echo "KAFKA_UPGRADE_TEMPLATE=$(echo "${config_json}" | jq -r '.migration.kafka_upgrade_template')"
+            echo "KAFKA3_IMAGE=$(echo "${config_json}" | jq -r '.migration.kafka3_image')"
+            echo "KAFKA4_IMAGE=$(echo "${config_json}" | jq -r '.migration.kafka4_image')"
+          } >> "$GITHUB_ENV"
 
       - name: Create cluster
         uses: $/actions/shared/create_cluster
@@ -665,6 +766,7 @@ jobs:
         id: zoo_install
         with:
           path_to_template: ${{ env.ZK_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: main
           service_name: zookeeper-service
           repository_name: Netcracker/qubership-zookeeper
@@ -701,12 +803,13 @@ jobs:
         id: kafka_core_install
         with:
           path_to_template: ${{ env.KAFKA_INSTALL_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
           path_to_chart: ${{ env.KFK_PATH_TO_CHART }}
           namespace: ${{ env.KFK_NAMESPACE }}
-          image_replacement: qubership-docker-kafka-3
+          image_replacement: ${{ env.KAFKA3_IMAGE }}
 
       - name: Get Kafka Core CRDs
         uses: $/actions/shared/get_crds
@@ -736,12 +839,13 @@ jobs:
         id: kafka_service_install
         with:
           path_to_template: ${{ env.KAFKA_INSTALL_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka-service
           repository_name: ${{ inputs.repository_name }}
           path_to_chart: ${{ env.KFK_SRVC_PATH_TO_CHART }}
           namespace: ${{ env.KFK_SRVC_NAMESPACE }}
-          image_replacement: qubership-docker-kafka-3
+          image_replacement: ${{ env.KAFKA3_IMAGE }}
 
       - name: Get Kafka Service CRDs
         uses: $/actions/shared/get_crds
@@ -773,13 +877,14 @@ jobs:
         id: kafka_core_migrate
         with:
           path_to_template: ${{ env.KAFKA_MIGRATE_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
           path_to_chart: ${{ env.KFK_PATH_TO_CHART }}
           namespace: ${{ env.KFK_NAMESPACE }}
           deploy_mode: upgrade
-          image_replacement: qubership-docker-kafka-3
+          image_replacement: ${{ env.KAFKA3_IMAGE }}
 
       - name: Sleep 1m after KRaft migration
         run: sleep 1m
@@ -807,13 +912,14 @@ jobs:
         id: kafka_service_migrate
         with:
           path_to_template: ${{ env.KAFKA_MIGRATE_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka-service
           repository_name: ${{ inputs.repository_name }}
           path_to_chart: ${{ env.KFK_SRVC_PATH_TO_CHART }}
           namespace: ${{ env.KFK_SRVC_NAMESPACE }}
           deploy_mode: upgrade
-          image_replacement: qubership-docker-kafka-3
+          image_replacement: ${{ env.KAFKA3_IMAGE }}
 
       - name: Sleep 1m after KRaft migration
         run: sleep 1m
@@ -841,13 +947,14 @@ jobs:
         id: kafka_core_upgrade
         with:
           path_to_template: ${{ env.KAFKA_UPGRADE_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka
           repository_name: ${{ inputs.repository_name }}
           path_to_chart: ${{ env.KFK_PATH_TO_CHART }}
           namespace: ${{ env.KFK_NAMESPACE }}
           deploy_mode: upgrade
-          image_replacement: qubership-docker-kafka-4
+          image_replacement: ${{ env.KAFKA4_IMAGE }}
 
       - name: Sleep 1m after Kafka 4 upgrade
         run: sleep 1m
@@ -875,6 +982,7 @@ jobs:
         id: kafka_service_upgrade
         with:
           path_to_template: ${{ env.KAFKA_UPGRADE_TEMPLATE }}
+          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
           service_branch: ${{ inputs.service_branch }}
           service_name: kafka-service
           repository_name: ${{ inputs.repository_name }}
@@ -905,8 +1013,12 @@ jobs:
   final-status-check:
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    needs: [Kafka-Test-Cases, Kafka-Migration]
+    needs: [prepare, Kafka-Test-Cases, Kafka-Migration]
     steps:
+      - name: Check prepare job status
+        uses: $/actions/shared/check_job_status
+        with:
+          job_result: ${{ needs.prepare.result }}
       - name: Check Kafka-Test-Cases job status
         uses: $/actions/shared/check_job_status
         with:

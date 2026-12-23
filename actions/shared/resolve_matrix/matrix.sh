@@ -9,6 +9,7 @@ export GITHUB_OUTPUT=${GITHUB_OUTPUT:-./github_output.txt}
 export LATEST_TAG=$1
 export WORKFLOW_CONFIG=$2
 export service_branch=$3
+SCOPE="${SCOPE:-pr}"
 sudo tee /etc/dpkg/dpkg.cfg.d/01_nodoc > /dev/null << 'EOF'
 path-exclude /usr/share/doc/*
 path-exclude /usr/share/man/*
@@ -17,19 +18,30 @@ EOF
 sudo apt install -y dos2unix
 
 echo "::group::Generate matrix from workflow-config"
+config_json=$(yq -o=json "." "${WORKFLOW_CONFIG}")
+
+# Filter jobs by the requested scope and remove the scopes metadata.
+# Jobs without a scopes list are kept for backward compatibility.
+config_json=$(echo "${config_json}" |
+    jq -c --arg scope "${SCOPE}" '
+        .jobs |= map(
+            select((.scopes // [$scope]) | index($scope) != null)
+            | del(.scopes)
+        )
+    ')
+
 # Remove automation jobs from the main matrix
-matrix_json=$(yq -o=json "." "${WORKFLOW_CONFIG}" | jq -c '.jobs -= [ .jobs[] | select(.purpose == "automation") ]' | envsubst )
+matrix_json=$(echo "${config_json}" | jq -c '.jobs -= [ .jobs[] | select(.purpose == "automation") ]' | envsubst )
 echo "===================================================="
 echo "matrix_json=$matrix_json"
 echo "===================================================="
-# Extract automation part separately if exists
-auto_matrix_json=$(yq -o=json "." "${WORKFLOW_CONFIG}" | jq -c '.auto_jobs = [.jobs[] | select(.purpose == "automation")]' )
+# Extract automation jobs separately.
+auto_matrix_json=$(echo "${config_json}" | jq -c '.auto_jobs = [.jobs[] | select(.purpose == "automation")]' )
 echo "===================================================="
 echo "auto_matrix_json=$auto_matrix_json"
 echo "===================================================="
-
-# If automation part exists, generate section for the latest tag and append it to the main matrix
-if [ -n "$auto_matrix_json" ]; then
+# If automation jobs exist, generate one job per latest release and append it to the main matrix.
+if [[ "$(echo "${auto_matrix_json}" | jq '.auto_jobs | length')" -gt 0 ]]; then
     echo "Automation part exists"
     while IFS= read -r job; do
         echo "#######################################################################"

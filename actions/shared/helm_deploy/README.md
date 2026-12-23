@@ -27,6 +27,7 @@ GitHub Action to install or upgrade Kubernetes services using Helm.
 | `deploy_mode` | Deployment mode: `install` for a clean installation, `upgrade` to upgrade an existing release. | Yes | `install` |
 | `restricted` | When `true`, installs using a user with restricted rights and passes `--skip-crds` to Helm. When `false`, installs as cluster admin. | Yes | `false` |
 | `path_to_template` | Path to the values template file inside the `qubership-test-pipelines` repository. Example: `templates/consul-service/consul_clean_infra_passport.yml` | Yes | - |
+| `template_root` | Root directory used to resolve `path_to_template` on the runner. Defaults to the `qubership-test-pipelines` checkout. | No | `qubership-test-pipelines` |
 | `service_branch` | Branch, tag, or commit SHA in the service repository to check out. A value matching `vX.Y.Z` is treated as a release and skips chart-values update. | Yes | - |
 | `service_name` | Helm release name used in `helm install`/`upgrade`. | Yes | - |
 | `repository_name` | Full `org/repo` name of the service repository. Example: `Netcracker/qubership-consul` | Yes | - |
@@ -53,7 +54,9 @@ This action produces no outputs.
 4. The chart's `crds/` directory is walked and each CRD is created or replaced via `kubectl`.
 5. When `restricted: true` and `deploy_mode: install`, the
    `actions/shared/create_restricted_resources` local action runs to set up RBAC objects.
-6. The values template is copied from `qubership-test-pipelines` into the chart directory.
+6. The values template is copied from `template_root/path_to_template` into the chart
+   directory. `template_root` defaults to `qubership-test-pipelines` and must point at an
+   existing file on the runner; a missing source template fails the step.
 7. `service_branch` is classified as a release (`vX.Y.Z`) or non-release. For non-release branches
    and commits, `charts-values-update-action` rewrites image tags in chart values to match the
    branch name or a normalised commit hash (`git-<7chars>`). For release branches this step is
