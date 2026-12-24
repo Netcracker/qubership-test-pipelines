@@ -38,15 +38,29 @@ integration-tests/pipeline/
 ```
 
 The workflow checks out `inputs.repository_name` at `inputs.service_branch` into
-`service-test-config` and resolves the internal configuration root:
+`service-test-config` using a sparse checkout limited to `integration-tests/pipeline`, so
+the rest of the service repository is not fetched. It resolves the internal configuration
+root:
 
 ```text
 KAFKA_CONFIG_ROOT = service-test-config/integration-tests/pipeline
 ```
 
+```yaml
+- uses: actions/checkout@<sha>
+  with:
+    repository: ${{ inputs.repository_name }}
+    ref: ${{ inputs.service_branch }}
+    path: service-test-config
+    sparse-checkout: |
+      integration-tests/pipeline
+    persist-credentials: false
+```
+
 The resolved commit SHA is exposed as the `prepare.config_sha` job output. Downstream jobs
-check out the same repository at that SHA, keeping the service configuration checkout
-independent of Helm chart checkouts (which may target older releases).
+check out the same repository at that SHA (with the same sparse checkout), keeping the
+service configuration checkout independent of Helm chart checkouts (which may target older
+releases).
 
 The unified configuration is provided in this repository as a fixture at
 [`tests/fixtures/kafka/workflow-config/kafka.yaml`](../../tests/fixtures/kafka/workflow-config/kafka.yaml:1).

@@ -141,6 +141,8 @@ jobs:
           repository: ${{ inputs.repository_name }}
           ref: ${{ inputs.service_branch }}
           path: service-test-config
+          sparse-checkout: |
+            integration-tests/pipeline
           persist-credentials: false
 
       - name: Resolve service configuration SHA
@@ -208,6 +210,8 @@ jobs:
           repository: ${{ inputs.repository_name }}
           ref: ${{ needs.prepare.outputs.config_sha }}
           path: service-test-config
+          sparse-checkout: |
+            integration-tests/pipeline
           persist-credentials: false
       - name: Create cluster
         uses: $/actions/shared/create_cluster
@@ -721,6 +725,8 @@ jobs:
           repository: ${{ inputs.repository_name }}
           ref: ${{ needs.prepare.outputs.config_sha }}
           path: service-test-config
+          sparse-checkout: |
+            integration-tests/pipeline
           persist-credentials: false
 
       - name: Read Kafka migration configuration
