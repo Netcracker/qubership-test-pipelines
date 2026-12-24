@@ -77,3 +77,9 @@ components:
     workflow_file: run_nightly_tests.yaml
     branch: main
     lookback_hours: 24
+
+  - name: Mistral
+    repository: Netcracker/qubership-mistral
+    workflow_file: run_nightly_tests.yaml
+    branch: main
+    lookback_hours: 24
