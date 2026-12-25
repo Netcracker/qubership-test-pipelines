@@ -229,7 +229,6 @@ jobs:
         uses: $/actions/shared/install_monitoring
         with:
           artifact_name: Install_Monitoring_${{ matrix.service_image }}_${{ matrix.test.install.artifact_name }}
-          template_root: ${{ env.KAFKA_CONFIG_ROOT }}
       # == End Monitoring installation tests =======
 
       # == Start Zookeeper installation tests =======

@@ -31,11 +31,14 @@ integration-tests/pipeline/
   templates/
     kafka-service/          # all 12 Kafka templates
     zookeeper-service/      # zookeeper_install_APP_k8s.yml
-    monitoring/             # vm_without_tests.yml
   workflow-config/
     kafka.yaml              # unified configuration (jobs + migration)
   README.md
 ```
+
+The monitoring template stays in `qubership-test-pipelines` (`templates/monitoring/vm_without_tests.yml`).
+`install_monitoring` is called without `template_root`, so it resolves the template from the
+default pipeline repository checkout rather than from `qubership-kafka`.
 
 The workflow checks out `inputs.repository_name` at `inputs.service_branch` into
 `service-test-config` using a sparse checkout limited to `integration-tests/pipeline`, so
@@ -147,8 +150,10 @@ It then reads the `migration` section from the same pinned configuration and exp
 
 Consumes `prepare` outputs, checks out the service repository at `config_sha` into
 `service-test-config`, and passes `KAFKA_CONFIG_ROOT` as `template_root` to every
-`helm_deploy` call and to `install_monitoring`. All direct template reads and S3/Allure YAML
-modifications use `KAFKA_CONFIG_ROOT`; shared scripts stay in the pipeline repository.
+`helm_deploy` call. `install_monitoring` is invoked without `template_root` and therefore
+uses the monitoring template from `qubership-test-pipelines`. All direct template reads and
+S3/Allure YAML modifications use `KAFKA_CONFIG_ROOT`; shared scripts stay in the pipeline
+repository.
 
 Scenarios, image versions, deployment order, timeouts, job names, artifact names,
 diagnostics, and `skip_tests` behavior are preserved.
@@ -194,10 +199,11 @@ workflow SHA available so rollback is a simple revert of the caller workflows.
 
 ## Instructions for the subsequent qubership-kafka PR
 
-1. Copy all 14 templates into `integration-tests/pipeline/templates/`:
+1. Copy the 13 Kafka/ZooKeeper templates into `integration-tests/pipeline/templates/`:
    - The 12 Kafka templates from [`templates/kafka-service/`](../../templates/kafka-service/)
    - [`templates/zookeeper-service/zookeeper_install_APP_k8s.yml`](../../templates/zookeeper-service/zookeeper_install_APP_k8s.yml:1)
-   - [`templates/monitoring/vm_without_tests.yml`](../../templates/monitoring/vm_without_tests.yml:1)
+   The monitoring template [`templates/monitoring/vm_without_tests.yml`](../../templates/monitoring/vm_without_tests.yml:1)
+   is not copied: `install_monitoring` keeps using it from `qubership-test-pipelines`.
 2. Add the unified configuration
    [`tests/fixtures/kafka/workflow-config/kafka.yaml`](../../tests/fixtures/kafka/workflow-config/kafka.yaml:1)
    as `integration-tests/pipeline/workflow-config/kafka.yaml`.
