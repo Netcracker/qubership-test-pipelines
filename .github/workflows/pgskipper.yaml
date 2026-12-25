@@ -356,7 +356,7 @@ jobs:
 
       - name: Hardening Check
         if: inputs.scope == 'hardening'
-        uses: netcracker/qubership-workflow-hub/actions/k8s-hardening-scan@2ce06b6025299e677e945f75bd627b13e6b82e49 # v3.2.0
+        uses: netcracker/qubership-workflow-hub/actions/k8s-hardening-scan@4db2f6be38c74391f8206c813febc187f2b7afeb # v3.3.0
         with:
           namespaces: pgskipper
           output-file: pgskipper-hardening-scan.json
