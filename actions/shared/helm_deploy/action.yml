@@ -18,9 +18,16 @@ inputs:
 
   path_to_template:
     description: |
-      Path to template file in qubership-test-pipelines repository
+      Path to template file relative to template_root
       Example: 'templates/consul-service/consul_clean_infra_passport.yml'
     required: true
+
+  template_root:
+    description: |
+      Root directory used to resolve path_to_template on the runner.
+      Defaults to the qubership-test-pipelines checkout.
+    required: false
+    default: qubership-test-pipelines
 
   service_branch:
     description: |
@@ -172,12 +179,20 @@ runs:
       shell: bash
       env:
         PATH_TO_TEMPLATE: ${{ inputs.path_to_template }}
+        TEMPLATE_ROOT: ${{ inputs.template_root }}
         REPOSITORY_NAME: ${{ inputs.repository_name }}
         PATH_TO_CHART: ${{ inputs.path_to_chart }}
       # language=bash
       run: |
         # ▶️ Copy template
-        cp "qubership-test-pipelines/${PATH_TO_TEMPLATE}" "${REPOSITORY_NAME}/${PATH_TO_CHART}"
+        source_template="${TEMPLATE_ROOT}/${PATH_TO_TEMPLATE}"
+        if [[ "${PATH_TO_TEMPLATE}" == /* ||
+              ! -f "${source_template}" ||
+              "$(realpath -- "${source_template}")" != "$(realpath -- "${TEMPLATE_ROOT}")/"* ]]; then
+          echo "::error::Invalid source template: ${source_template}"
+          exit 1
+        fi
+        cp "${source_template}" "${REPOSITORY_NAME}/${PATH_TO_CHART}"
 
     - name: Check if version is release
       id: check-release

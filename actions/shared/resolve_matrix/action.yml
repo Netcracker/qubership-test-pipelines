@@ -41,6 +41,12 @@ inputs:
     description: Optional JSON array of service image versions
     required: false
     default: ""
+  config-file:
+    description: |
+      Optional explicit workflow config path resolved relative to GITHUB_WORKSPACE.
+      When empty, the scope-specific workflow-config/<component>[_<scope>].yaml is used.
+    required: false
+    default: ""
 
 outputs:
   matrix:
@@ -123,12 +129,37 @@ runs:
         SERVICE_BRANCH: ${{ inputs.service-branch }}
         LATEST_TAG: ${{ steps.latest_tag.outputs.latest_tag }}
         MATRIX_SCRIPT: ${{ github.action_path }}/matrix.sh
+        CONFIG_FILE_INPUT: ${{ inputs.config-file }}
       run: |
         if [[ ",${ALLOWED_SCOPES}," != *",${SCOPE},"* ]]; then
           echo "::error::Invalid scope parameter '${SCOPE}'. Must be one of: ${ALLOWED_SCOPES}."
           exit 1
         fi
-        if [[ "${SCOPE}" == "pr" ]]; then
+        if [[ -n "${CONFIG_FILE_INPUT}" ]]; then
+          CONFIG_FILE="${GITHUB_WORKSPACE}/${CONFIG_FILE_INPUT}"
+
+          if [[ "${CONFIG_FILE_INPUT}" == /* ||
+                ! -f "${CONFIG_FILE}" ||
+                "$(realpath "${CONFIG_FILE}")" != "$(realpath "${GITHUB_WORKSPACE}")/"* ]]; then
+            echo "::error::Invalid config file: ${CONFIG_FILE}"
+            exit 1
+          fi
+
+          config_json=$(yq -o=json '.' "${CONFIG_FILE}")
+
+          jq -e --arg scope "${SCOPE}" --arg allowed "${ALLOWED_SCOPES}" '
+            ($allowed | split(",")) as $valid
+            | if (.jobs | type) != "array" then
+                error("Expected a jobs array")
+              elif any(.jobs[]; type != "object" or (.scopes | type != "array" or length == 0)) then
+                error("Every job must declare a non-empty scopes array")
+              elif any(.jobs[].scopes[]; . as $s | type != "string" or ($valid | index($s) == null)) then
+                error("Unsupported scope in configuration")
+              elif all(.jobs[]; .scopes | index($scope) == null) then
+                error("No jobs match scope " + $scope)
+              else true end
+          ' <<< "${config_json}" > /dev/null
+        elif [[ "${SCOPE}" == "pr" ]]; then
           CONFIG_FILE="./workflow-config/${COMPONENT}.yaml"
         else
           CONFIG_FILE="./workflow-config/${COMPONENT}_${SCOPE}.yaml"
